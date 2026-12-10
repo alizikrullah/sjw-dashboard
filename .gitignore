@@ -1,0 +1,20 @@
+# Env / secrets (local dev, jangan commit)
+.env
+.env.local
+*.env
+!.env.example
+
+# Dependencies
+node_modules/
+
+# Build output
+frontend/.next/
+frontend/out/
+backend/dist/
+
+# Docker volumes (data postgres lokal)
+pgdata/
+
+# OS / editor
+.DS_Store
+*.log
