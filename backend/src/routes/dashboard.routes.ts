@@ -1,0 +1,69 @@
+import { Router } from 'express';
+import { prisma } from '../lib/prisma';
+import { asyncHandler } from '../lib/asyncHandler';
+
+const router = Router();
+
+router.get(
+  '/summary',
+  asyncHandler(async (_req, res) => {
+    const [activeWorkOrders, allWorkOrders, invoices, activeEmployees, inventoryLow, documents] =
+      await Promise.all([
+        prisma.workOrder.count({ where: { status: 'BERJALAN' } }),
+        prisma.workOrder.findMany({ select: { status: true, type: true, contractValue: true } }),
+        prisma.invoice.findMany({ select: { amount: true, status: true, issueDate: true } }),
+        prisma.employee.count({ where: { active: true } }),
+        prisma.inventoryItem.count({ where: { status: 'MENIPIS' } }),
+        prisma.companyDocument.findMany({
+          where: { status: { in: ['PERLU_PERPANJANGAN', 'EXPIRED'] } },
+          select: { id: true, title: true, status: true, expiryDate: true },
+        }),
+      ]);
+
+    const activeContractValue = allWorkOrders
+      .filter((w) => w.status === 'BERJALAN')
+      .reduce((sum, w) => sum + Number(w.contractValue ?? 0), 0);
+
+    const outstandingInvoiceTotal = invoices
+      .filter((i) => i.status !== 'LUNAS')
+      .reduce((sum, i) => sum + Number(i.amount), 0);
+
+    const statusBreakdown = allWorkOrders.reduce<Record<string, number>>((acc, w) => {
+      acc[w.status] = (acc[w.status] ?? 0) + 1;
+      return acc;
+    }, {});
+
+    const typeBreakdown = allWorkOrders.reduce<Record<string, number>>((acc, w) => {
+      acc[w.type] = (acc[w.type] ?? 0) + 1;
+      return acc;
+    }, {});
+
+    // Revenue bulanan dari invoice LUNAS, 6 bulan terakhir
+    const monthly: Record<string, number> = {};
+    for (const inv of invoices) {
+      if (inv.status !== 'LUNAS') continue;
+      const key = inv.issueDate.toISOString().slice(0, 7); // YYYY-MM
+      monthly[key] = (monthly[key] ?? 0) + Number(inv.amount);
+    }
+    const revenueTrend = Object.entries(monthly)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .slice(-6)
+      .map(([month, total]) => ({ month, total }));
+
+    res.json({
+      data: {
+        activeWorkOrders,
+        activeContractValue,
+        outstandingInvoiceTotal,
+        activeEmployees,
+        inventoryLowCount: inventoryLow,
+        documentsNeedAttention: documents,
+        statusBreakdown,
+        typeBreakdown,
+        revenueTrend,
+      },
+    });
+  }),
+);
+
+export default router;
