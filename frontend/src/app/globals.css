@@ -3,6 +3,10 @@
 :root {
   --background: #ffffff;
   --foreground: #171717;
+  /* App ini didesain light-only (dashboard admin), jangan ikut dark mode OS/browser —
+     tanpa ini, placeholder/teks input ikut di-dark-mode-in browser sendiri jadi nyaris
+     ga kebaca di atas background putih. */
+  color-scheme: light;
 }
 
 @theme inline {
@@ -10,13 +14,6 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
 }
 
 body {
