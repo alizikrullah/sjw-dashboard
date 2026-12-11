@@ -1,0 +1,13 @@
+@import "tailwindcss";
+
+:root {
+  /* Dashboard ini didesain light-only — declare eksplisit biar browser dark-mode
+     OS/user ga ikut nge-dark-mode-in native form controls (placeholder/select text
+     jadi nyaris ga kebaca kalau ga di-declare). Pelajaran dari versi Next.js. */
+  color-scheme: light;
+}
+
+body {
+  margin: 0;
+  background: #f8fafc;
+}
