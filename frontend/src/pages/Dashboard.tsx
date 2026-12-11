@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import clsx from 'clsx';
+import { ArrowUpRight, ArrowDownRight } from 'lucide-react';
 import {
   ResponsiveContainer,
   AreaChart,
@@ -81,6 +83,15 @@ export default function DashboardPage() {
   const typeEntries = Object.entries(summary.typeBreakdown ?? {});
   const totalWorkOrders = typeEntries.reduce((s, [, v]) => s + v, 0);
   const revenueData = (summary.revenueTrend ?? []).map((r) => ({ ...r, totalM: Math.round(r.total / 1_000_000) }));
+  // Perubahan bulan ini vs bulan lalu, dihitung dari data revenue beneran -- bukan angka karangan.
+  // Kalau datanya kurang dari 2 bulan atau bulan lalu nol, ga ditampilin sama sekali (R-17: no data = no claim).
+  const revenueMoM = (() => {
+    if (revenueData.length < 2) return null;
+    const last = revenueData[revenueData.length - 1].total;
+    const prev = revenueData[revenueData.length - 2].total;
+    if (prev <= 0) return null;
+    return Math.round(((last - prev) / prev) * 100);
+  })();
   const firstName = user?.name?.split(' ')[0] ?? 'Admin';
   const today = new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(
     new Date(),
@@ -89,7 +100,7 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header sapaan — bukan judul generik "Dashboard Overview" doang */}
+      {/* Header sapaan, bukan judul generik "Dashboard Overview" doang */}
       <div>
         <h1 className="text-2xl font-semibold text-slate-900">
           {greeting()}, {firstName}
@@ -120,10 +131,26 @@ export default function DashboardPage() {
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
           {seeKeuangan && (
             <Card className={seeDokumen ? 'lg:col-span-2' : 'lg:col-span-3'}>
-              <CardHeader title="Tren Revenue" subtitle="Dari invoice lunas, 6 bulan terakhir (juta rupiah)" />
-              <div className="h-64 p-4">
+              <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+                <div>
+                  <h3 className="text-sm font-semibold text-slate-900">Tren Revenue</h3>
+                  <p className="mt-0.5 text-xs text-slate-500">Dari invoice lunas, 6 bulan terakhir (juta rupiah)</p>
+                </div>
+                {revenueMoM !== null && (
+                  <span
+                    className={clsx(
+                      'inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold',
+                      revenueMoM >= 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-600',
+                    )}
+                  >
+                    {revenueMoM >= 0 ? <ArrowUpRight size={12} /> : <ArrowDownRight size={12} />}
+                    {Math.abs(revenueMoM)}% vs bulan lalu
+                  </span>
+                )}
+              </div>
+              <div className="h-64 p-4 pl-1">
                 <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={revenueData}>
+                  <AreaChart data={revenueData} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
                     <defs>
                       <linearGradient id="revenueFill" x1="0" y1="0" x2="0" y2="1">
                         <stop offset="0%" stopColor="#2563eb" stopOpacity={0.35} />
@@ -131,12 +158,21 @@ export default function DashboardPage() {
                       </linearGradient>
                     </defs>
                     <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
-                    <XAxis dataKey="month" tick={{ fontSize: 12, fontFamily: 'IBM Plex Mono' }} axisLine={false} tickLine={false} />
+                    <XAxis
+                      dataKey="month"
+                      tick={{ fontSize: 12, fontFamily: 'IBM Plex Mono', fill: '#94a3b8' }}
+                      axisLine={false}
+                      tickLine={false}
+                      tickMargin={12}
+                      padding={{ left: 12, right: 12 }}
+                    />
                     <YAxis
-                      tick={{ fontSize: 12, fontFamily: 'IBM Plex Mono' }}
+                      tick={{ fontSize: 12, fontFamily: 'IBM Plex Mono', fill: '#94a3b8' }}
                       tickFormatter={(v) => `${v}jt`}
                       axisLine={false}
                       tickLine={false}
+                      tickMargin={10}
+                      width={52}
                     />
                     <Tooltip formatter={(v) => [`Rp ${v}jt`, 'Revenue']} />
                     <Area type="monotone" dataKey="totalM" stroke="#2563eb" strokeWidth={2} fill="url(#revenueFill)" />
@@ -163,18 +199,30 @@ export default function DashboardPage() {
           <Card className="lg:col-span-2">
             <CardHeader title="Ringkasan Pekerjaan per Tipe" />
             <div className="divide-y divide-slate-100 px-5">
-              {typeEntries.map(([type, count]) => (
-                <div key={type} className="flex items-center gap-4 py-4">
-                  <span className="h-8 w-1 shrink-0 rounded-full" style={{ backgroundColor: TYPE_COLOR[type] }} />
-                  <div className="flex-1">
-                    <p className="text-sm font-medium text-slate-900">{TYPE_LABEL[type] ?? type}</p>
-                    <p className="text-xs text-slate-400">
-                      {count} dari {totalWorkOrders} pekerjaan
+              {typeEntries.map(([type, count]) => {
+                const pct = totalWorkOrders > 0 ? Math.round((count / totalWorkOrders) * 100) : 0;
+                return (
+                  <div key={type} className="py-4">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <span className="h-2 w-2 rounded-full" style={{ backgroundColor: TYPE_COLOR[type] }} />
+                        <p className="text-sm font-medium text-slate-900">{TYPE_LABEL[type] ?? type}</p>
+                      </div>
+                      <span className="font-mono text-lg font-semibold text-slate-900">{count}</span>
+                    </div>
+                    {/* Bar proporsi beneran merepresentasikan data (share dari total), bukan cuma dekorasi */}
+                    <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                      <div
+                        className="h-full rounded-full transition-all"
+                        style={{ width: `${pct}%`, backgroundColor: TYPE_COLOR[type] }}
+                      />
+                    </div>
+                    <p className="mt-1.5 text-xs text-slate-400">
+                      {pct}% dari {totalWorkOrders} pekerjaan
                     </p>
                   </div>
-                  <span className="font-mono text-lg font-semibold text-slate-900">{count}</span>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </Card>
 

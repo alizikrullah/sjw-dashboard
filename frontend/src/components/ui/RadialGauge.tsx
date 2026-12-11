@@ -1,7 +1,7 @@
 /**
- * Gauge radial (lingkaran progress) — terinspirasi pola "Health Score" dari
+ * Gauge radial (lingkaran progress), terinspirasi pola "Health Score" dari
  * referensi desain Ali. Dipakai buat metrik yang genuinely pas ditampilin sebagai
- * skor/persentase, misal Skor Kepatuhan Dokumen & Sertifikasi (ISO/SBU) — bukan
+ * skor/persentase, misal Skor Kepatuhan Dokumen & Sertifikasi (ISO/SBU). Bukan
  * cuma dekorasi, tapi representasi data yang berarti.
  */
 export function RadialGauge({

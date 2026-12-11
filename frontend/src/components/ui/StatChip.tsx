@@ -2,7 +2,7 @@ import clsx from 'clsx';
 
 /**
  * Item di dalam satu strip metrik horizontal (bukan kotak kartu terpisah per
- * angka) — biar KPI ga keliatan kayak "4 kotak kembar identik" generik.
+ * angka), biar KPI ga keliatan kayak "4 kotak kembar identik" generik.
  */
 export function StatChip({
   label,
