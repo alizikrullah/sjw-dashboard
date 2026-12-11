@@ -6,6 +6,12 @@
 
 FROM node:20-slim
 
+# node:20-slim (Debian) ga include OpenSSL — Prisma query engine butuh ini
+# buat deteksi versi libssl yang bener. Tanpa ini Prisma jalan pake fallback
+# "openssl-1.1.x" nebak-nebak (ada warning tiap start, berpotensi salah versi
+# di base image lain). Dipasang sebelum apa pun biar nempel di cache layer.
+RUN apt-get update && apt-get install -y openssl && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
 
 # Manifest disalin lebih dulu, terpisah dari kode. Selama package.json dan
