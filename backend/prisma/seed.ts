@@ -1,0 +1,338 @@
+import bcrypt from 'bcryptjs';
+import { PrismaClient } from '@prisma/client';
+
+const prisma = new PrismaClient();
+
+function daysAgo(days: number): Date {
+  const d = new Date();
+  d.setDate(d.getDate() - days);
+  return d;
+}
+
+function daysFromNow(days: number): Date {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return d;
+}
+
+async function main() {
+  console.log('Seeding SJW Dashboard dummy data...');
+
+  // ---------- Bersihin data demo lama biar seed ini bisa dijalanin ulang (idempotent) ----------
+  // Urutan hapus ngikutin foreign key (anak dulu baru induk).
+  await prisma.materialUsage.deleteMany({});
+  await prisma.workOrderAssignment.deleteMany({});
+  await prisma.invoice.deleteMany({});
+  await prisma.companyDocument.deleteMany({});
+  await prisma.workOrder.deleteMany({});
+  await prisma.inventoryItem.deleteMany({});
+  await prisma.employee.deleteMany({});
+  await prisma.client.deleteMany({});
+  await prisma.user.deleteMany({});
+  await prisma.rolePermission.deleteMany({});
+  await prisma.role.deleteMany({});
+
+  // ---------- Roles & permission matrix ----------
+  // Owner & Developer: akses sama persis (isSuperRole, bypass semua cek permission),
+  // beda cuma di label/tampilan. Admin: full akses 6 modul bisnis tapi ga bisa buka
+  // Pengaturan. Staff-* cuma akses modul yang relevan ke kerjaannya.
+  const roleDefs = [
+    { key: 'OWNER', label: 'Owner', isSuperRole: true, perms: {} },
+    { key: 'DEVELOPER', label: 'Developer', isSuperRole: true, perms: {} },
+    {
+      key: 'ADMIN',
+      label: 'Admin',
+      isSuperRole: false,
+      perms: { PEKERJAAN: 'FULL', KEUANGAN: 'FULL', SDM: 'FULL', INVENTARIS: 'FULL', DOKUMEN: 'FULL', KLIEN: 'FULL' },
+    },
+    {
+      key: 'STAFF_SDM',
+      label: 'Staff SDM',
+      isSuperRole: false,
+      perms: { PEKERJAAN: 'VIEW', SDM: 'FULL' },
+    },
+    {
+      key: 'STAFF_FINANCE',
+      label: 'Staff Finance',
+      isSuperRole: false,
+      perms: { PEKERJAAN: 'VIEW', KEUANGAN: 'FULL', INVENTARIS: 'VIEW', KLIEN: 'VIEW' },
+    },
+  ] as const;
+
+  const ALL_MODULES = ['PEKERJAAN', 'KEUANGAN', 'SDM', 'INVENTARIS', 'DOKUMEN', 'KLIEN'] as const;
+  const roleByKey: Record<string, { id: string }> = {};
+
+  for (const def of roleDefs) {
+    const role = await prisma.role.create({
+      data: { key: def.key, label: def.label, isSuperRole: def.isSuperRole },
+    });
+    roleByKey[def.key] = role;
+
+    const perms = def.perms as Partial<Record<(typeof ALL_MODULES)[number], 'VIEW' | 'FULL'>>;
+    const level = (module: (typeof ALL_MODULES)[number]) => (def.isSuperRole ? 'FULL' : (perms[module] ?? 'NONE'));
+
+    await prisma.rolePermission.createMany({
+      data: ALL_MODULES.map((module) => ({ roleId: role.id, module, level: level(module) })),
+    });
+  }
+
+  // ---------- Users (akun beneran per orang, bukan 1 admin generik lagi) ----------
+  const passwordHash = await bcrypt.hash('Admin123!', 10);
+  const userDefs = [
+    { name: 'Aliyu', email: 'aliyu@sjw.com', roleKey: 'DEVELOPER' },
+    { name: 'Nur Said', email: 'nursaid@sjw.com', roleKey: 'OWNER' },
+    { name: 'Ridwan', email: 'ridwan@sjw.com', roleKey: 'ADMIN' },
+    { name: 'Ade R', email: 'ade.r@sjw.com', roleKey: 'STAFF_SDM' },
+    { name: 'Akbar', email: 'akbar@sjw.com', roleKey: 'STAFF_FINANCE' },
+  ];
+  for (const u of userDefs) {
+    await prisma.user.create({
+      data: { name: u.name, email: u.email, passwordHash, roleId: roleByKey[u.roleKey].id },
+    });
+  }
+
+  // ---------- Clients ----------
+  // Cuma 1 client real buat demo ini: PT Asahimas Flat Glass Tbk (satu-satunya client yang
+  // udah dikonfirmasi beneran dari riset publik). Jangan nambah PT fiktif lain lagi.
+  const asahimas = await prisma.client.create({
+    data: {
+      name: 'PT Asahimas Flat Glass Tbk',
+      industry: 'Manufaktur Kaca',
+      address: 'Karawang, Jawa Barat',
+      contactName: 'Tim Procurement Asahimas',
+      contactPhone: '0267-xxxxxxx',
+      contactEmail: 'procurement@asahimas.example',
+      status: 'ACTIVE',
+      notes: 'Client flagship SJW — kontrak maintenance rutin + beberapa proyek sparepart custom.',
+    },
+  });
+
+  // ---------- Employees ----------
+  const [deni, budi, agus, rudi, joko, siti, hendra] = await Promise.all([
+    prisma.employee.create({
+      data: { name: 'Deni Setiawan', position: 'Welder (SMAW)', department: 'Fabrikasi', skills: 'Las SMAW, Fabrikasi logam', k3Certified: true, k3ExpiryDate: daysFromNow(300), phone: '08xx-0001' },
+    }),
+    prisma.employee.create({
+      data: { name: 'Budi Santoso', position: 'Machinist', department: 'Fabrikasi', skills: 'Bubut, Milling, CNC', k3Certified: true, k3ExpiryDate: daysFromNow(250), phone: '08xx-0002' },
+    }),
+    prisma.employee.create({
+      data: { name: 'Agus Wijaya', position: 'Mechanical Drafter', department: 'Engineering', skills: 'AutoCAD, SolidWorks, gambar teknik', k3Certified: true, k3ExpiryDate: daysFromNow(200), phone: '08xx-0003' },
+    }),
+    prisma.employee.create({
+      data: { name: 'Rudi Hartono', position: 'Electrical Inspector', department: 'Maintenance', skills: 'Inspeksi elektrikal, panel listrik', k3Certified: true, k3ExpiryDate: daysFromNow(180), phone: '08xx-0004' },
+    }),
+    prisma.employee.create({
+      data: { name: 'Joko Prasetyo', position: 'Mechanical Technician', department: 'Maintenance', skills: 'Preventive maintenance mesin produksi', k3Certified: true, k3ExpiryDate: daysFromNow(25), phone: '08xx-0005' },
+    }),
+    prisma.employee.create({
+      data: { name: 'Siti Nurhaliza', position: 'Admin & Finance Staff', department: 'Finance', skills: 'Administrasi, invoicing', k3Certified: false, phone: '08xx-0006' },
+    }),
+    prisma.employee.create({
+      data: { name: 'Hendra Gunawan', position: 'Supervisor Lapangan', department: 'Operasional', skills: 'Koordinasi tim on-site, QC', k3Certified: true, k3ExpiryDate: daysFromNow(220), phone: '08xx-0007' },
+    }),
+  ]);
+
+  // ---------- Work Orders ----------
+  // Semua work order sekarang di bawah 1 client (Asahimas) sesuai arahan Ali.
+  const wo1 = await prisma.workOrder.create({
+    data: {
+      code: 'WO-2026-001',
+      title: 'Pembuatan Sparepart Yakigata - Line Produksi 3',
+      type: 'PROYEK',
+      clientId: asahimas.id,
+      location: 'ON_SITE',
+      siteDetail: 'Line Produksi 3, Plant Karawang',
+      description: 'Fabrikasi & pemasangan ulang mold yakigata sesuai spesifikasi teknis client.',
+      startDate: daysAgo(20),
+      targetDate: daysFromNow(10),
+      progressPct: 65,
+      status: 'BERJALAN',
+      contractValue: 85000000,
+      picName: 'Hendra Gunawan',
+    },
+  });
+  const wo2 = await prisma.workOrder.create({
+    data: {
+      code: 'WO-2026-002',
+      title: 'Preventive Maintenance Mesin Furnace',
+      type: 'MAINTENANCE',
+      clientId: asahimas.id,
+      location: 'ON_SITE',
+      siteDetail: 'Furnace Area, Plant Karawang',
+      description: 'Kontrak maintenance rutin bulanan mesin furnace.',
+      startDate: daysAgo(90),
+      nextDueDate: daysFromNow(15),
+      progressPct: 100,
+      status: 'BERJALAN',
+      contractValue: 25000000,
+      picName: 'Joko Prasetyo',
+    },
+  });
+  const wo3 = await prisma.workOrder.create({
+    data: {
+      code: 'WO-2026-003',
+      title: 'Fabrikasi Tooling Cetakan',
+      type: 'PROYEK',
+      clientId: asahimas.id,
+      location: 'WORKSHOP',
+      description: 'Pembuatan tooling cetakan custom di workshop SJW.',
+      startDate: daysAgo(60),
+      targetDate: daysAgo(5),
+      progressPct: 100,
+      status: 'SELESAI',
+      contractValue: 45000000,
+      picName: 'Budi Santoso',
+    },
+  });
+  const wo4 = await prisma.workOrder.create({
+    data: {
+      code: 'WO-2026-004',
+      title: 'PM Mesin Produksi Line 1 & 2',
+      type: 'MAINTENANCE',
+      clientId: asahimas.id,
+      location: 'ON_SITE',
+      siteDetail: 'Line 1 & 2, Plant Karawang',
+      startDate: daysAgo(120),
+      nextDueDate: daysFromNow(8),
+      progressPct: 100,
+      status: 'BERJALAN',
+      contractValue: 18000000,
+      picName: 'Rudi Hartono',
+    },
+  });
+  const wo5 = await prisma.workOrder.create({
+    data: {
+      code: 'WO-2026-005',
+      title: 'Pembuatan Sparepart Custom Gearbox',
+      type: 'PROYEK',
+      clientId: asahimas.id,
+      location: 'WORKSHOP',
+      description: 'Sparepart gearbox custom, tertunda karena menunggu material impor.',
+      startDate: daysAgo(15),
+      targetDate: daysFromNow(20),
+      progressPct: 30,
+      status: 'TERTUNDA',
+      contractValue: 32000000,
+      picName: 'Agus Wijaya',
+    },
+  });
+  const wo6 = await prisma.workOrder.create({
+    data: {
+      code: 'WO-2026-006',
+      title: 'Maintenance Rutin Kompresor',
+      type: 'MAINTENANCE',
+      clientId: asahimas.id,
+      location: 'ON_SITE',
+      startDate: daysFromNow(5),
+      nextDueDate: daysFromNow(35),
+      progressPct: 0,
+      status: 'BELUM_MULAI',
+      contractValue: 12000000,
+      picName: 'Joko Prasetyo',
+    },
+  });
+
+  await prisma.workOrderAssignment.createMany({
+    data: [
+      { workOrderId: wo1.id, employeeId: deni.id, roleOnJob: 'Welder' },
+      { workOrderId: wo1.id, employeeId: budi.id, roleOnJob: 'Machinist' },
+      { workOrderId: wo1.id, employeeId: hendra.id, roleOnJob: 'Supervisor' },
+      { workOrderId: wo2.id, employeeId: joko.id, roleOnJob: 'Teknisi PM' },
+      { workOrderId: wo3.id, employeeId: budi.id, roleOnJob: 'Machinist' },
+      { workOrderId: wo3.id, employeeId: agus.id, roleOnJob: 'Drafter' },
+      { workOrderId: wo4.id, employeeId: rudi.id, roleOnJob: 'Electrical Inspector' },
+      { workOrderId: wo5.id, employeeId: agus.id, roleOnJob: 'Drafter' },
+      { workOrderId: wo6.id, employeeId: joko.id, roleOnJob: 'Teknisi PM' },
+    ],
+  });
+
+  // ---------- Inventory ----------
+  const platBesi = await prisma.inventoryItem.create({
+    data: { name: 'Plat Besi SS400 10mm', category: 'BAHAN_BAKU', quantity: 150, unit: 'lembar', location: 'Gudang Workshop', status: 'TERSEDIA', minThreshold: 20 },
+  });
+  const besiAs = await prisma.inventoryItem.create({
+    data: { name: 'Besi As Bubut ST60', category: 'BAHAN_BAKU', quantity: 8, unit: 'batang', location: 'Gudang Workshop', status: 'MENIPIS', minThreshold: 10 },
+  });
+  await prisma.inventoryItem.create({
+    data: { name: 'Elektroda Las SMAW RB26', category: 'BAHAN_BAKU', quantity: 40, unit: 'kg', location: 'Gudang Workshop', status: 'TERSEDIA', minThreshold: 15 },
+  });
+  const yakigataMold = await prisma.inventoryItem.create({
+    data: { name: 'Sparepart Yakigata Mold (WIP)', category: 'SPAREPART_WIP', quantity: 3, unit: 'unit', location: 'Workshop - Line Fabrikasi', status: 'DIPAKAI' },
+  });
+  const gearboxWip = await prisma.inventoryItem.create({
+    data: { name: 'Gearbox Custom (WIP)', category: 'SPAREPART_WIP', quantity: 1, unit: 'unit', location: 'Workshop - Line Fabrikasi', status: 'DIPAKAI' },
+  });
+  await prisma.inventoryItem.create({
+    data: { name: 'Mesin Bubut Konvensional', category: 'MESIN_ALAT', quantity: 2, unit: 'unit', location: 'Workshop', status: 'TERSEDIA' },
+  });
+  await prisma.inventoryItem.create({
+    data: { name: 'Mesin Milling CNC', category: 'MESIN_ALAT', quantity: 1, unit: 'unit', location: 'Workshop', status: 'MAINTENANCE' },
+  });
+  await prisma.inventoryItem.create({
+    data: { name: 'Mesin Las SMAW + Genset', category: 'MESIN_ALAT', quantity: 4, unit: 'unit', location: 'Workshop / Site', status: 'DIPAKAI' },
+  });
+  await prisma.inventoryItem.create({
+    data: { name: 'Helm Safety & APD Set', category: 'APD', quantity: 25, unit: 'set', location: 'Gudang APD', status: 'TERSEDIA', minThreshold: 10 },
+  });
+  await prisma.inventoryItem.create({
+    data: { name: 'Safety Harness', category: 'APD', quantity: 6, unit: 'unit', location: 'Gudang APD', status: 'TERSEDIA', minThreshold: 5 },
+  });
+
+  await prisma.materialUsage.createMany({
+    data: [
+      { workOrderId: wo1.id, inventoryItemId: platBesi.id, quantityUsed: 30 },
+      { workOrderId: wo1.id, inventoryItemId: yakigataMold.id, quantityUsed: 1 },
+      { workOrderId: wo5.id, inventoryItemId: besiAs.id, quantityUsed: 4 },
+      { workOrderId: wo5.id, inventoryItemId: gearboxWip.id, quantityUsed: 1 },
+    ],
+  });
+
+  // ---------- Invoices (termasuk histori buat revenue trend chart) ----------
+  // Semua invoice sekarang di bawah client Asahimas juga.
+  await prisma.invoice.createMany({
+    data: [
+      { number: 'INV-2026-001', clientId: asahimas.id, workOrderId: wo1.id, issueDate: daysAgo(20), dueDate: daysAgo(5), amount: 42500000, status: 'LUNAS' },
+      { number: 'INV-2026-002', clientId: asahimas.id, workOrderId: wo2.id, issueDate: daysAgo(3), dueDate: daysFromNow(27), amount: 25000000, status: 'TERKIRIM' },
+      { number: 'INV-2026-003', clientId: asahimas.id, workOrderId: wo3.id, issueDate: daysAgo(10), dueDate: daysAgo(0), amount: 45000000, status: 'LUNAS' },
+      { number: 'INV-2026-004', clientId: asahimas.id, workOrderId: wo4.id, issueDate: daysAgo(35), dueDate: daysAgo(5), amount: 18000000, status: 'JATUH_TEMPO' },
+      { number: 'INV-2026-005', clientId: asahimas.id, workOrderId: wo5.id, issueDate: daysAgo(14), dueDate: daysFromNow(16), amount: 9600000, status: 'TERKIRIM' },
+      // histori bulan lalu buat revenue trend
+      { number: 'INV-2026-H06', clientId: asahimas.id, issueDate: daysAgo(55), dueDate: daysAgo(40), amount: 25000000, status: 'LUNAS' },
+      { number: 'INV-2026-H07', clientId: asahimas.id, issueDate: daysAgo(58), dueDate: daysAgo(43), amount: 18000000, status: 'LUNAS' },
+      { number: 'INV-2026-H08', clientId: asahimas.id, issueDate: daysAgo(85), dueDate: daysAgo(70), amount: 25000000, status: 'LUNAS' },
+      { number: 'INV-2026-H09', clientId: asahimas.id, issueDate: daysAgo(95), dueDate: daysAgo(80), amount: 38000000, status: 'LUNAS' },
+      { number: 'INV-2026-H10', clientId: asahimas.id, issueDate: daysAgo(118), dueDate: daysAgo(103), amount: 25000000, status: 'LUNAS' },
+      { number: 'INV-2026-H11', clientId: asahimas.id, issueDate: daysAgo(130), dueDate: daysAgo(115), amount: 21000000, status: 'LUNAS' },
+      { number: 'INV-2026-H12', clientId: asahimas.id, issueDate: daysAgo(148), dueDate: daysAgo(133), amount: 18000000, status: 'LUNAS' },
+    ],
+  });
+
+  // ---------- Company Documents (sertifikasi asli SJW dari riset publik) ----------
+  await prisma.companyDocument.createMany({
+    data: [
+      { title: 'ISO 9001:2015 - Quality Management Systems', category: 'SERTIFIKAT_ISO', issuedBy: 'Badan Sertifikasi', issueDate: daysAgo(400), expiryDate: daysFromNow(330), status: 'VALID' },
+      { title: 'ISO 14001:2015 - Sistem Manajemen Lingkungan', category: 'SERTIFIKAT_ISO', issuedBy: 'Badan Sertifikasi', issueDate: daysAgo(400), expiryDate: daysFromNow(330), status: 'VALID' },
+      { title: 'ISO 45001:2018 - Sistem Manajemen K3', category: 'SERTIFIKAT_ISO', issuedBy: 'Badan Sertifikasi', issueDate: daysAgo(400), expiryDate: daysFromNow(330), status: 'VALID' },
+      { title: 'ISO 22000 - Sistem Manajemen Keamanan Pangan (FSMS)', category: 'SERTIFIKAT_ISO', issuedBy: 'Badan Sertifikasi', issueDate: daysAgo(400), expiryDate: daysFromNow(330), status: 'VALID' },
+      { title: 'ISO 27001 - Information Security Management', category: 'SERTIFIKAT_ISO', issuedBy: 'Badan Sertifikasi', issueDate: daysAgo(400), expiryDate: daysFromNow(330), status: 'VALID' },
+      { title: 'ISO 37001 - Sistem Manajemen Anti-Penyuapan', category: 'SERTIFIKAT_ISO', issuedBy: 'Badan Sertifikasi', issueDate: daysAgo(400), expiryDate: daysFromNow(330), status: 'VALID' },
+      { title: 'SMK3 PP 50/2012', category: 'LAINNYA', issuedBy: 'Kemnaker', issueDate: daysAgo(400), expiryDate: daysFromNow(330), status: 'VALID' },
+      { title: 'SBU BG002 - Konstruksi Gedung Perkantoran', category: 'SBU', issuedBy: 'LPJK / GAPEKNAS', issueDate: daysAgo(500), expiryDate: daysFromNow(60), status: 'PERLU_PERPANJANGAN' },
+      { title: 'SBU BG003 - Konstruksi Gedung Industri', category: 'SBU', issuedBy: 'LPJK / GAPEKNAS', issueDate: daysAgo(480), expiryDate: daysFromNow(400), status: 'VALID' },
+    ],
+  });
+
+  // ref biar ESLint ga komplain unused var kalau ada
+  void siti;
+
+  console.log('Seed selesai.');
+}
+
+main()
+  .catch((e) => {
+    console.error(e);
+    process.exit(1);
+  })
+  .finally(async () => {
+    await prisma.$disconnect();
+  });

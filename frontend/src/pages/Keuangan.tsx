@@ -1,0 +1,282 @@
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Plus, Pencil, Trash2 } from 'lucide-react';
+import { api, ApiClientError } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
+import { useCrud } from '@/hooks/useCrud';
+import type { ClientCompany, Invoice, InvoiceStatus, WorkOrder } from '@/lib/types';
+import { Card, CardHeader } from '@/components/ui/Card';
+import { StatusBadge } from '@/components/ui/Badge';
+import { StatChip, StatChipRow } from '@/components/ui/StatChip';
+import { Button } from '@/components/ui/Button';
+import { Modal } from '@/components/ui/Modal';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { TextField, SelectField } from '@/components/ui/FormField';
+import { formatCurrency, formatDate } from '@/lib/format';
+
+const STATUS_OPTIONS: InvoiceStatus[] = ['DRAFT', 'TERKIRIM', 'LUNAS', 'JATUH_TEMPO'];
+
+type FormState = {
+  number: string;
+  clientId: string;
+  workOrderId: string;
+  issueDate: string;
+  dueDate: string;
+  amount: string;
+  status: InvoiceStatus;
+};
+
+const EMPTY_FORM: FormState = {
+  number: '',
+  clientId: '',
+  workOrderId: '',
+  issueDate: new Date().toISOString().slice(0, 10),
+  dueDate: '',
+  amount: '',
+  status: 'DRAFT',
+};
+
+function toForm(inv: Invoice): FormState {
+  return {
+    number: inv.number,
+    clientId: inv.clientId,
+    workOrderId: inv.workOrderId ?? '',
+    issueDate: inv.issueDate?.slice(0, 10) ?? '',
+    dueDate: inv.dueDate?.slice(0, 10) ?? '',
+    amount: String(inv.amount),
+    status: inv.status,
+  };
+}
+
+export default function KeuanganPage() {
+  const { can } = useAuth();
+  const canEdit = can('KEUANGAN', 'FULL');
+  const { items: invoices, loading, create, update, remove } = useCrud<Invoice>('/api/invoices');
+  const [clients, setClients] = useState<ClientCompany[]>([]);
+  const [workOrders, setWorkOrders] = useState<WorkOrder[]>([]);
+
+  const [formOpen, setFormOpen] = useState(false);
+  const [editing, setEditing] = useState<Invoice | null>(null);
+  const [form, setForm] = useState<FormState>(EMPTY_FORM);
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Invoice | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  useEffect(() => {
+    if (canEdit) {
+      api.get<ClientCompany[]>('/api/clients').then(setClients).catch(() => {});
+      api.get<WorkOrder[]>('/api/work-orders').then(setWorkOrders).catch(() => {});
+    }
+  }, [canEdit]);
+
+  const totals = useMemo(() => {
+    const total = invoices.reduce((s, i) => s + Number(i.amount), 0);
+    const lunas = invoices.filter((i) => i.status === 'LUNAS').reduce((s, i) => s + Number(i.amount), 0);
+    const outstanding = invoices
+      .filter((i) => i.status === 'TERKIRIM' || i.status === 'DRAFT')
+      .reduce((s, i) => s + Number(i.amount), 0);
+    const overdue = invoices.filter((i) => i.status === 'JATUH_TEMPO').reduce((s, i) => s + Number(i.amount), 0);
+    return { total, lunas, outstanding, overdue };
+  }, [invoices]);
+
+  function openCreate() {
+    setEditing(null);
+    setForm(EMPTY_FORM);
+    setFormError(null);
+    setFormOpen(true);
+  }
+
+  function openEdit(inv: Invoice) {
+    setEditing(inv);
+    setForm(toForm(inv));
+    setFormError(null);
+    setFormOpen(true);
+  }
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    setFormError(null);
+    try {
+      const body = { ...form, workOrderId: form.workOrderId || null, amount: Number(form.amount) };
+      if (editing) await update(editing.id, body);
+      else await create(body);
+      setFormOpen(false);
+    } catch (err) {
+      setFormError(err instanceof ApiClientError ? err.message : 'Gagal menyimpan invoice');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleDelete() {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      await remove(deleteTarget.id);
+      setDeleteTarget(null);
+    } catch (err) {
+      setFormError(err instanceof ApiClientError ? err.message : 'Gagal menghapus invoice');
+      setDeleteTarget(null);
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <Card>
+        <CardHeader title="Ringkasan Keuangan" />
+        <StatChipRow>
+          <StatChip label="Total Invoice Terbit" value={formatCurrency(totals.total)} />
+          <StatChip label="Sudah Lunas" value={formatCurrency(totals.lunas)} />
+          <StatChip label="Outstanding" value={formatCurrency(totals.outstanding)} tone="warning" />
+          <StatChip label="Jatuh Tempo" value={formatCurrency(totals.overdue)} tone="danger" />
+        </StatChipRow>
+        {/* Komposisi invoice beneran merepresentasikan proporsi data, bukan dekorasi */}
+        {totals.total > 0 && (
+          <div className="px-5 pb-5">
+            <div className="flex h-2 w-full overflow-hidden rounded-full bg-slate-100">
+              <div className="h-full bg-emerald-500" style={{ width: `${(totals.lunas / totals.total) * 100}%` }} />
+              <div className="h-full bg-amber-400" style={{ width: `${(totals.outstanding / totals.total) * 100}%` }} />
+              <div className="h-full bg-rose-500" style={{ width: `${(totals.overdue / totals.total) * 100}%` }} />
+            </div>
+            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
+              <span className="flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-emerald-500" /> Lunas {Math.round((totals.lunas / totals.total) * 100)}%
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-amber-400" /> Outstanding {Math.round((totals.outstanding / totals.total) * 100)}%
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-rose-500" /> Jatuh Tempo {Math.round((totals.overdue / totals.total) * 100)}%
+              </span>
+            </div>
+          </div>
+        )}
+      </Card>
+
+      {canEdit && (
+        <div className="flex justify-end">
+          <Button onClick={openCreate}>
+            <Plus size={16} /> Tambah Invoice
+          </Button>
+        </div>
+      )}
+
+      <Card>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-slate-100 text-left text-xs text-slate-500">
+                <th className="px-5 py-3 font-medium">No. Invoice</th>
+                <th className="px-5 py-3 font-medium">Client</th>
+                <th className="px-5 py-3 font-medium">Pekerjaan Terkait</th>
+                <th className="px-5 py-3 font-medium">Terbit</th>
+                <th className="px-5 py-3 font-medium">Jatuh Tempo</th>
+                <th className="px-5 py-3 font-medium">Nominal</th>
+                <th className="px-5 py-3 font-medium">Status</th>
+                {canEdit && <th className="px-5 py-3 font-medium"></th>}
+              </tr>
+            </thead>
+            <tbody>
+              {loading && (
+                <tr>
+                  <td colSpan={8} className="px-5 py-6 text-center text-slate-400">
+                    Memuat...
+                  </td>
+                </tr>
+              )}
+              {invoices.map((inv) => (
+                <tr key={inv.id} className="border-b border-slate-50 last:border-0 hover:bg-slate-50/50">
+                  <td className="whitespace-nowrap px-5 py-3 font-mono text-xs font-medium text-slate-900">{inv.number}</td>
+                  <td className="px-5 py-3 text-slate-600">{inv.client?.name}</td>
+                  <td className="whitespace-nowrap px-5 py-3 font-mono text-xs text-slate-500">{inv.workOrder?.code ?? '-'}</td>
+                  <td className="px-5 py-3 font-mono text-xs text-slate-500">{formatDate(inv.issueDate)}</td>
+                  <td className="px-5 py-3 font-mono text-xs text-slate-500">{formatDate(inv.dueDate)}</td>
+                  <td className="px-5 py-3 font-mono font-medium text-slate-900">{formatCurrency(inv.amount)}</td>
+                  <td className="px-5 py-3">
+                    <StatusBadge status={inv.status} />
+                  </td>
+                  {canEdit && (
+                    <td className="whitespace-nowrap px-5 py-3">
+                      <div className="flex justify-end gap-1">
+                        <button onClick={() => openEdit(inv)} className="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-blue-600" title="Edit">
+                          <Pencil size={14} />
+                        </button>
+                        <button onClick={() => setDeleteTarget(inv)} className="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-rose-600" title="Hapus">
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+                    </td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+
+      <Modal
+        open={formOpen}
+        onClose={() => setFormOpen(false)}
+        title={editing ? 'Edit Invoice' : 'Tambah Invoice'}
+        width="md"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setFormOpen(false)} disabled={saving}>
+              Batal
+            </Button>
+            <Button onClick={handleSubmit} loading={saving}>
+              Simpan
+            </Button>
+          </>
+        }
+      >
+        <form onSubmit={handleSubmit} className="space-y-3">
+          {formError && <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-600">{formError}</p>}
+          <TextField label="No. Invoice" required value={form.number} onChange={(e) => setForm({ ...form, number: e.target.value })} />
+          <SelectField label="Client" required value={form.clientId} onChange={(e) => setForm({ ...form, clientId: e.target.value })}>
+            <option value="">Pilih client...</option>
+            {clients.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </SelectField>
+          <SelectField label="Pekerjaan Terkait (opsional)" value={form.workOrderId} onChange={(e) => setForm({ ...form, workOrderId: e.target.value })}>
+            <option value="">Tidak terkait pekerjaan tertentu</option>
+            {workOrders.map((wo) => (
+              <option key={wo.id} value={wo.id}>
+                {wo.code} - {wo.title}
+              </option>
+            ))}
+          </SelectField>
+          <div className="grid grid-cols-2 gap-3">
+            <TextField label="Tanggal Terbit" type="date" required value={form.issueDate} onChange={(e) => setForm({ ...form, issueDate: e.target.value })} />
+            <TextField label="Jatuh Tempo" type="date" required value={form.dueDate} onChange={(e) => setForm({ ...form, dueDate: e.target.value })} />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <TextField label="Nominal (Rp)" type="number" required value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} />
+            <SelectField label="Status" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as InvoiceStatus })}>
+              {STATUS_OPTIONS.map((s) => (
+                <option key={s} value={s}>
+                  {s.replace('_', ' ')}
+                </option>
+              ))}
+            </SelectField>
+          </div>
+        </form>
+      </Modal>
+
+      <ConfirmDialog
+        open={!!deleteTarget}
+        title="Hapus Invoice"
+        message={`Yakin hapus invoice "${deleteTarget?.number}"?`}
+        loading={deleting}
+        onConfirm={handleDelete}
+        onCancel={() => setDeleteTarget(null)}
+      />
+    </div>
+  );
+}

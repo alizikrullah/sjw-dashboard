@@ -1,0 +1,260 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ModuleKey {
+  PEKERJAAN
+  KEUANGAN
+  SDM
+  INVENTARIS
+  DOKUMEN
+  KLIEN
+}
+
+enum PermissionLevel {
+  NONE
+  VIEW
+  FULL
+}
+
+model Role {
+  id          String   @id @default(uuid())
+  key         String   @unique
+  label       String
+  isSuperRole Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  users       User[]
+  permissions RolePermission[]
+
+  @@map("roles")
+}
+
+model RolePermission {
+  id     String          @id @default(uuid())
+  roleId String
+  role   Role            @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  module ModuleKey
+  level  PermissionLevel @default(NONE)
+
+  @@unique([roleId, module])
+  @@map("role_permissions")
+}
+
+model User {
+  id           String   @id @default(uuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  roleId       String
+  role         Role     @relation(fields: [roleId], references: [id])
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@map("users")
+}
+
+enum ClientStatus {
+  ACTIVE
+  INACTIVE
+}
+
+model Client {
+  id           String       @id @default(uuid())
+  name         String
+  industry     String?
+  address      String?
+  contactName  String?
+  contactPhone String?
+  contactEmail String?
+  status       ClientStatus @default(ACTIVE)
+  notes        String?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  workOrders   WorkOrder[]
+  invoices     Invoice[]
+
+  @@map("clients")
+}
+
+enum WorkOrderType {
+  PROYEK
+  MAINTENANCE
+}
+
+enum WorkLocation {
+  WORKSHOP
+  ON_SITE
+}
+
+enum WorkOrderStatus {
+  BELUM_MULAI
+  BERJALAN
+  SELESAI
+  TERTUNDA
+}
+
+model WorkOrder {
+  id             String          @id @default(uuid())
+  code           String          @unique
+  title          String
+  type           WorkOrderType
+  clientId       String
+  client         Client          @relation(fields: [clientId], references: [id])
+  location       WorkLocation
+  siteDetail     String?
+  description    String?
+  startDate      DateTime
+  targetDate     DateTime?
+  nextDueDate    DateTime?
+  progressPct    Int             @default(0)
+  status         WorkOrderStatus @default(BELUM_MULAI)
+  contractValue  Decimal?        @db.Decimal(14, 2)
+  picName        String?
+
+  assignments    WorkOrderAssignment[]
+  materialUsages MaterialUsage[]
+  invoices       Invoice[]
+
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  @@map("work_orders")
+}
+
+model Employee {
+  id           String    @id @default(uuid())
+  name         String
+  position     String
+  department   String?
+  skills       String?
+  k3Certified  Boolean   @default(false)
+  k3ExpiryDate DateTime?
+  phone        String?
+  active       Boolean   @default(true)
+
+  assignments  WorkOrderAssignment[]
+
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@map("employees")
+}
+
+model WorkOrderAssignment {
+  id          String    @id @default(uuid())
+  workOrderId String
+  workOrder   WorkOrder @relation(fields: [workOrderId], references: [id])
+  employeeId  String
+  employee    Employee  @relation(fields: [employeeId], references: [id])
+  roleOnJob   String?
+
+  @@unique([workOrderId, employeeId])
+  @@map("work_order_assignments")
+}
+
+enum InventoryCategory {
+  BAHAN_BAKU
+  SPAREPART_WIP
+  MESIN_ALAT
+  APD
+}
+
+enum InventoryStatus {
+  TERSEDIA
+  MENIPIS
+  DIPAKAI
+  MAINTENANCE
+}
+
+model InventoryItem {
+  id           String            @id @default(uuid())
+  name         String
+  category     InventoryCategory
+  quantity     Decimal           @db.Decimal(12, 2)
+  unit         String
+  location     String?
+  status       InventoryStatus   @default(TERSEDIA)
+  minThreshold Decimal?          @db.Decimal(12, 2)
+
+  usages       MaterialUsage[]
+
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+
+  @@map("inventory_items")
+}
+
+model MaterialUsage {
+  id              String        @id @default(uuid())
+  workOrderId     String
+  workOrder       WorkOrder     @relation(fields: [workOrderId], references: [id])
+  inventoryItemId String
+  inventoryItem   InventoryItem @relation(fields: [inventoryItemId], references: [id])
+  quantityUsed    Decimal       @db.Decimal(12, 2)
+  usedAt          DateTime      @default(now())
+
+  @@map("material_usages")
+}
+
+enum InvoiceStatus {
+  DRAFT
+  TERKIRIM
+  LUNAS
+  JATUH_TEMPO
+}
+
+model Invoice {
+  id          String        @id @default(uuid())
+  number      String        @unique
+  clientId    String
+  client      Client        @relation(fields: [clientId], references: [id])
+  workOrderId String?
+  workOrder   WorkOrder?    @relation(fields: [workOrderId], references: [id])
+  issueDate   DateTime
+  dueDate     DateTime
+  amount      Decimal       @db.Decimal(14, 2)
+  status      InvoiceStatus @default(DRAFT)
+
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@map("invoices")
+}
+
+enum DocumentCategory {
+  SERTIFIKAT_ISO
+  SBU
+  KONTRAK
+  LAINNYA
+}
+
+enum DocumentStatus {
+  VALID
+  PERLU_PERPANJANGAN
+  EXPIRED
+}
+
+model CompanyDocument {
+  id         String           @id @default(uuid())
+  title      String
+  category   DocumentCategory
+  issuedBy   String?
+  issueDate  DateTime?
+  expiryDate DateTime?
+  status     DocumentStatus   @default(VALID)
+  fileUrl    String?
+  notes      String?
+
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+
+  @@map("company_documents")
+}
