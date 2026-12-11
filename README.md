@@ -5,7 +5,7 @@ All-in-one dashboard demo — dibuat buat pitch ke calon client **PT Sumber Jaya
 Lihat `docs/PLAN.md` buat rencana & progress lengkap.
 
 ## Stack
-- **Frontend**: Next.js 16 (App Router) + TypeScript + Tailwind CSS v4 — `frontend/`
+- **Frontend**: Vite + React + TypeScript + Tailwind CSS v4 + React Router — `frontend/`
 - **Backend**: Node.js + Express + JWT auth + Prisma ORM — `backend/`
 - **Database**: PostgreSQL (self-hosted, provisioned via Coolify)
 - **Directus**: DB browser + file storage (opsional, bukan API aplikasi)
@@ -26,7 +26,7 @@ npm run dev                 # http://localhost:4000
 ### 2. Frontend
 ```bash
 cd frontend
-cp .env.local.example .env.local   # isi NEXT_PUBLIC_API_URL kalau beda
+cp .env.local.example .env.local   # isi VITE_API_URL kalau beda
 npm install
 npm run dev                 # http://localhost:3000
 ```
@@ -41,8 +41,9 @@ password: Admin123!
 ## Catatan arsitektur penting
 - Database di-share sama Directus (sama-sama di schema `public`). Kalau mau nambah tabel baru lewat Prisma, **jangan pakai `prisma db push` atau `migrate dev` langsung** di database yang udah ada Directus-nya — keduanya defaultnya mau DROP tabel yang "ga dikenal". Generate migration SQL dulu dari schema (`prisma migrate diff --from-empty --to-schema-datamodel prisma/schema.prisma --script`), apply manual, baru `prisma migrate resolve --applied <nama>`. Detail ada di `docs/PLAN.md`.
 - Semua data saat ini dummy/seed, belum ada data client beneran.
+- Frontend sempat dibangun pake Next.js, lalu dimigrasi total ke Vite + React Router — alasannya app ini full client-rendered (ga butuh SSR/SEO Next.js), dan Vite jauh lebih simpel buat deploy static ke Cloudflare.
 
 ## Deploy
-- Frontend → Cloudflare (Ali handle sendiri)
+- Frontend → Cloudflare (Ali handle sendiri) — build `npm run build` di `frontend/`, hasil di `frontend/dist/` tinggal upload
 - Backend + Database → server internal, provisioning lewat Edith (Coolify)
 - Detail lengkap nyusul di `docs/PLAN.md` Phase 4.

@@ -1,7 +1,5 @@
-'use client';
-
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { useRouter } from 'next/navigation';
+import { useNavigate } from 'react-router-dom';
 import { api } from './api';
 
 interface AuthUser {
@@ -23,7 +21,7 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
-  const router = useRouter();
+  const navigate = useNavigate();
 
   useEffect(() => {
     const token = window.localStorage.getItem('sjw_token');
@@ -44,13 +42,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const result = await api.post<{ token: string; user: AuthUser }>('/api/auth/login', { email, password });
     window.localStorage.setItem('sjw_token', result.token);
     setUser(result.user);
-    router.push('/');
+    navigate('/');
   }
 
   function logout() {
     window.localStorage.removeItem('sjw_token');
     setUser(null);
-    router.push('/login');
+    navigate('/login');
   }
 
   return <AuthContext.Provider value={{ user, loading, login, logout }}>{children}</AuthContext.Provider>;

@@ -10,26 +10,21 @@ const VARIANT_CLASSES: Record<string, string> = {
 };
 
 const STATUS_VARIANT: Record<string, keyof typeof VARIANT_CLASSES> = {
-  // Work order
   BERJALAN: 'info',
   SELESAI: 'success',
   TERTUNDA: 'danger',
   BELUM_MULAI: 'neutral',
-  // Invoice
   LUNAS: 'success',
   TERKIRIM: 'info',
   JATUH_TEMPO: 'danger',
   DRAFT: 'neutral',
-  // Inventory
   TERSEDIA: 'success',
   MENIPIS: 'warning',
   DIPAKAI: 'info',
   MAINTENANCE: 'warning',
-  // Document
   VALID: 'success',
   PERLU_PERPANJANGAN: 'warning',
   EXPIRED: 'danger',
-  // Client
   ACTIVE: 'success',
   INACTIVE: 'neutral',
 };
@@ -71,7 +66,13 @@ export function StatusBadge({ status }: { status: string }) {
   );
 }
 
-export function Badge({ children, variant = 'neutral' }: { children: ReactNode; variant?: keyof typeof VARIANT_CLASSES }) {
+export function Badge({
+  children,
+  variant = 'neutral',
+}: {
+  children: ReactNode;
+  variant?: keyof typeof VARIANT_CLASSES;
+}) {
   return (
     <span
       className={clsx(

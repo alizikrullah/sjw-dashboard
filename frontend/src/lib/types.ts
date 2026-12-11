@@ -97,6 +97,7 @@ export interface DashboardSummary {
   activeEmployees: number;
   inventoryLowCount: number;
   documentsNeedAttention: { id: string; title: string; status: string; expiryDate: string | null }[];
+  documentComplianceScore: number;
   statusBreakdown: Record<string, number>;
   typeBreakdown: Record<string, number>;
   revenueTrend: { month: string; total: number }[];

@@ -6,7 +6,7 @@ export function ProgressBar({ value }: { value: number }) {
       <div className="h-1.5 w-24 overflow-hidden rounded-full bg-slate-100">
         <div className={`h-full rounded-full ${color}`} style={{ width: `${clamped}%` }} />
       </div>
-      <span className="text-xs font-medium text-slate-500">{clamped}%</span>
+      <span className="font-mono text-xs font-medium text-slate-500">{clamped}%</span>
     </div>
   );
 }
