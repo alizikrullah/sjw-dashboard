@@ -1,27 +1,92 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Plus, Pencil, Trash2 } from 'lucide-react';
 import { api } from '@/lib/api';
-import type { WorkOrder, WorkOrderStatus, WorkOrderType } from '@/lib/types';
+import { useAuth } from '@/lib/auth';
+import { useCrud } from '@/hooks/useCrud';
+import { ApiClientError } from '@/lib/api';
+import type { ClientCompany, WorkOrder, WorkOrderStatus, WorkOrderType } from '@/lib/types';
 import { Card } from '@/components/ui/Card';
 import { StatusBadge, Badge } from '@/components/ui/Badge';
 import { ProgressBar } from '@/components/ui/ProgressBar';
+import { Button } from '@/components/ui/Button';
+import { Modal } from '@/components/ui/Modal';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { TextField, SelectField, TextareaField } from '@/components/ui/FormField';
 import { formatCurrency, formatDate } from '@/lib/format';
 
 const STATUS_OPTIONS: WorkOrderStatus[] = ['BELUM_MULAI', 'BERJALAN', 'SELESAI', 'TERTUNDA'];
 const TYPE_OPTIONS: WorkOrderType[] = ['PROYEK', 'MAINTENANCE'];
 
+type FormState = {
+  code: string;
+  title: string;
+  type: WorkOrderType;
+  clientId: string;
+  location: 'WORKSHOP' | 'ON_SITE';
+  siteDetail: string;
+  description: string;
+  startDate: string;
+  targetDate: string;
+  progressPct: number;
+  status: WorkOrderStatus;
+  contractValue: string;
+  picName: string;
+};
+
+const EMPTY_FORM: FormState = {
+  code: '',
+  title: '',
+  type: 'PROYEK',
+  clientId: '',
+  location: 'WORKSHOP',
+  siteDetail: '',
+  description: '',
+  startDate: new Date().toISOString().slice(0, 10),
+  targetDate: '',
+  progressPct: 0,
+  status: 'BELUM_MULAI',
+  contractValue: '',
+  picName: '',
+};
+
+function toForm(wo: WorkOrder): FormState {
+  return {
+    code: wo.code,
+    title: wo.title,
+    type: wo.type,
+    clientId: wo.clientId,
+    location: wo.location,
+    siteDetail: wo.siteDetail ?? '',
+    description: wo.description ?? '',
+    startDate: wo.startDate?.slice(0, 10) ?? '',
+    targetDate: wo.targetDate?.slice(0, 10) ?? '',
+    progressPct: wo.progressPct,
+    status: wo.status,
+    contractValue: wo.contractValue != null ? String(wo.contractValue) : '',
+    picName: wo.picName ?? '',
+  };
+}
+
 export default function PekerjaanPage() {
-  const [workOrders, setWorkOrders] = useState<WorkOrder[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { can } = useAuth();
+  const canEdit = can('PEKERJAAN', 'FULL');
+  const { items: workOrders, loading, create, update, remove } = useCrud<WorkOrder>('/api/work-orders');
+  const [clients, setClients] = useState<ClientCompany[]>([]);
   const [statusFilter, setStatusFilter] = useState<string>('');
   const [typeFilter, setTypeFilter] = useState<string>('');
   const [search, setSearch] = useState('');
 
+  const [formOpen, setFormOpen] = useState(false);
+  const [editing, setEditing] = useState<WorkOrder | null>(null);
+  const [form, setForm] = useState<FormState>(EMPTY_FORM);
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<WorkOrder | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
   useEffect(() => {
-    api
-      .get<WorkOrder[]>('/api/work-orders')
-      .then(setWorkOrders)
-      .finally(() => setLoading(false));
-  }, []);
+    if (canEdit) api.get<ClientCompany[]>('/api/clients').then(setClients).catch(() => {});
+  }, [canEdit]);
 
   const filtered = useMemo(() => {
     return workOrders.filter((wo) => {
@@ -32,6 +97,58 @@ export default function PekerjaanPage() {
       return true;
     });
   }, [workOrders, statusFilter, typeFilter, search]);
+
+  function openCreate() {
+    setEditing(null);
+    setForm(EMPTY_FORM);
+    setFormError(null);
+    setFormOpen(true);
+  }
+
+  function openEdit(wo: WorkOrder) {
+    setEditing(wo);
+    setForm(toForm(wo));
+    setFormError(null);
+    setFormOpen(true);
+  }
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    setFormError(null);
+    try {
+      const body = {
+        ...form,
+        siteDetail: form.siteDetail || null,
+        description: form.description || null,
+        targetDate: form.targetDate || null,
+        contractValue: form.contractValue ? Number(form.contractValue) : null,
+        picName: form.picName || null,
+        progressPct: Number(form.progressPct),
+      };
+      if (editing) await update(editing.id, body);
+      else await create(body);
+      setFormOpen(false);
+    } catch (err) {
+      setFormError(err instanceof ApiClientError ? err.message : 'Gagal menyimpan pekerjaan');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleDelete() {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      await remove(deleteTarget.id);
+      setDeleteTarget(null);
+    } catch (err) {
+      setFormError(err instanceof ApiClientError ? err.message : 'Gagal menghapus pekerjaan');
+      setDeleteTarget(null);
+    } finally {
+      setDeleting(false);
+    }
+  }
 
   return (
     <div className="space-y-4">
@@ -67,6 +184,11 @@ export default function PekerjaanPage() {
           ))}
         </select>
         <span className="text-xs text-slate-400">{filtered.length} pekerjaan</span>
+        {canEdit && (
+          <Button onClick={openCreate} className="ml-auto">
+            <Plus size={16} /> Tambah Pekerjaan
+          </Button>
+        )}
       </div>
 
       <Card>
@@ -83,19 +205,20 @@ export default function PekerjaanPage() {
                 <th className="px-5 py-3 font-medium">Progress</th>
                 <th className="px-5 py-3 font-medium">Status</th>
                 <th className="px-5 py-3 font-medium">Nilai Kontrak</th>
+                {canEdit && <th className="px-5 py-3 font-medium"></th>}
               </tr>
             </thead>
             <tbody>
               {loading && (
                 <tr>
-                  <td colSpan={9} className="px-5 py-6 text-center text-slate-400">
+                  <td colSpan={10} className="px-5 py-6 text-center text-slate-400">
                     Memuat...
                   </td>
                 </tr>
               )}
               {!loading && filtered.length === 0 && (
                 <tr>
-                  <td colSpan={9} className="px-5 py-6 text-center text-slate-400">
+                  <td colSpan={10} className="px-5 py-6 text-center text-slate-400">
                     Tidak ada pekerjaan yang cocok.
                   </td>
                 </tr>
@@ -122,12 +245,94 @@ export default function PekerjaanPage() {
                     <StatusBadge status={wo.status} />
                   </td>
                   <td className="px-5 py-3 font-mono text-slate-600">{formatCurrency(wo.contractValue)}</td>
+                  {canEdit && (
+                    <td className="whitespace-nowrap px-5 py-3">
+                      <div className="flex justify-end gap-1">
+                        <button onClick={() => openEdit(wo)} className="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-blue-600" title="Edit">
+                          <Pencil size={14} />
+                        </button>
+                        <button onClick={() => setDeleteTarget(wo)} className="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-rose-600" title="Hapus">
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       </Card>
+
+      <Modal
+        open={formOpen}
+        onClose={() => setFormOpen(false)}
+        title={editing ? 'Edit Pekerjaan' : 'Tambah Pekerjaan'}
+        width="lg"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setFormOpen(false)} disabled={saving}>
+              Batal
+            </Button>
+            <Button onClick={handleSubmit} loading={saving}>
+              Simpan
+            </Button>
+          </>
+        }
+      >
+        <form onSubmit={handleSubmit} className="space-y-3">
+          {formError && <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-600">{formError}</p>}
+          <div className="grid grid-cols-2 gap-3">
+            <TextField label="Kode Pekerjaan" required value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} />
+            <SelectField label="Client" required value={form.clientId} onChange={(e) => setForm({ ...form, clientId: e.target.value })}>
+              <option value="">Pilih client...</option>
+              {clients.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </SelectField>
+          </div>
+          <TextField label="Judul Pekerjaan" required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
+          <div className="grid grid-cols-3 gap-3">
+            <SelectField label="Tipe" value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value as WorkOrderType })}>
+              <option value="PROYEK">Proyek</option>
+              <option value="MAINTENANCE">Kontrak Maintenance</option>
+            </SelectField>
+            <SelectField label="Lokasi" value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value as 'WORKSHOP' | 'ON_SITE' })}>
+              <option value="WORKSHOP">Workshop</option>
+              <option value="ON_SITE">On-Site</option>
+            </SelectField>
+            <SelectField label="Status" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as WorkOrderStatus })}>
+              {STATUS_OPTIONS.map((s) => (
+                <option key={s} value={s}>
+                  {s.replace('_', ' ')}
+                </option>
+              ))}
+            </SelectField>
+          </div>
+          <TextField label="Detail Lokasi (opsional)" value={form.siteDetail} onChange={(e) => setForm({ ...form, siteDetail: e.target.value })} />
+          <div className="grid grid-cols-3 gap-3">
+            <TextField label="Tanggal Mulai" type="date" required value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })} />
+            <TextField label="Target Selesai" type="date" value={form.targetDate} onChange={(e) => setForm({ ...form, targetDate: e.target.value })} />
+            <TextField label="Progress (%)" type="number" min={0} max={100} value={form.progressPct} onChange={(e) => setForm({ ...form, progressPct: Number(e.target.value) })} />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <TextField label="Nilai Kontrak (Rp)" type="number" value={form.contractValue} onChange={(e) => setForm({ ...form, contractValue: e.target.value })} />
+            <TextField label="PIC" value={form.picName} onChange={(e) => setForm({ ...form, picName: e.target.value })} />
+          </div>
+          <TextareaField label="Deskripsi" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+        </form>
+      </Modal>
+
+      <ConfirmDialog
+        open={!!deleteTarget}
+        title="Hapus Pekerjaan"
+        message={`Yakin hapus pekerjaan "${deleteTarget?.code} - ${deleteTarget?.title}"? Invoice terkait bisa gagal kalau masih terhubung.`}
+        loading={deleting}
+        onConfirm={handleDelete}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   );
 }

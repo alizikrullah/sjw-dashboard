@@ -9,6 +9,7 @@ import SdmPage from '@/pages/Sdm';
 import InventarisPage from '@/pages/Inventaris';
 import DokumenPage from '@/pages/Dokumen';
 import KlienPage from '@/pages/Klien';
+import PengaturanPage from '@/pages/Pengaturan';
 
 function App() {
   return (
@@ -23,6 +24,7 @@ function App() {
           <Route path="/inventaris" element={<InventarisPage />} />
           <Route path="/dokumen" element={<DokumenPage />} />
           <Route path="/klien" element={<KlienPage />} />
+          <Route path="/pengaturan" element={<PengaturanPage />} />
         </Route>
       </Routes>
     </AuthProvider>

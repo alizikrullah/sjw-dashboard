@@ -1,19 +1,25 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from './api';
+import type { ModuleKey, PermissionLevel, PermissionMap, RoleSummary } from './types';
 
 interface AuthUser {
   id: string;
   name: string;
   email: string;
-  role: string;
+  role: RoleSummary;
+  permissions: PermissionMap;
 }
+
+const LEVEL_RANK: Record<PermissionLevel, number> = { NONE: 0, VIEW: 1, FULL: 2 };
 
 interface AuthContextValue {
   user: AuthUser | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
   logout: () => void;
+  /** Cek akses user sekarang ke modul tertentu, minimal level apa. Owner/Developer selalu lolos. */
+  can: (module: ModuleKey, minLevel?: PermissionLevel) => boolean;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -51,7 +57,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     navigate('/login');
   }
 
-  return <AuthContext.Provider value={{ user, loading, login, logout }}>{children}</AuthContext.Provider>;
+  function can(module: ModuleKey, minLevel: PermissionLevel = 'VIEW'): boolean {
+    if (!user) return false;
+    if (user.role.isSuperRole) return true;
+    const level = user.permissions[module] ?? 'NONE';
+    return LEVEL_RANK[level] >= LEVEL_RANK[minLevel];
+  }
+
+  return <AuthContext.Provider value={{ user, loading, login, logout, can }}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth(): AuthContextValue {

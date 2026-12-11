@@ -54,32 +54,38 @@ function greeting(): string {
 }
 
 export default function DashboardPage() {
-  const { user } = useAuth();
+  const { user, can } = useAuth();
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [recentWorkOrders, setRecentWorkOrders] = useState<WorkOrder[]>([]);
   const [loading, setLoading] = useState(true);
 
+  const seePekerjaan = can('PEKERJAAN');
+  const seeKeuangan = can('KEUANGAN');
+  const seeSdm = can('SDM');
+  const seeDokumen = can('DOKUMEN');
+
   useEffect(() => {
-    Promise.all([api.get<DashboardSummary>('/api/dashboard/summary'), api.get<WorkOrder[]>('/api/work-orders')])
-      .then(([s, wo]) => {
-        setSummary(s);
-        setRecentWorkOrders(wo.slice(0, 5));
-      })
-      .finally(() => setLoading(false));
+    const calls: Promise<unknown>[] = [api.get<DashboardSummary>('/api/dashboard/summary').then(setSummary)];
+    if (seePekerjaan) {
+      calls.push(api.get<WorkOrder[]>('/api/work-orders').then((wo) => setRecentWorkOrders(wo.slice(0, 5))));
+    }
+    Promise.all(calls).finally(() => setLoading(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   if (loading || !summary) {
     return <div className="text-sm text-slate-400">Memuat data dashboard...</div>;
   }
 
-  const statusData = Object.entries(summary.statusBreakdown).map(([name, value]) => ({ name, value }));
-  const typeEntries = Object.entries(summary.typeBreakdown);
+  const statusData = Object.entries(summary.statusBreakdown ?? {}).map(([name, value]) => ({ name, value }));
+  const typeEntries = Object.entries(summary.typeBreakdown ?? {});
   const totalWorkOrders = typeEntries.reduce((s, [, v]) => s + v, 0);
-  const revenueData = summary.revenueTrend.map((r) => ({ ...r, totalM: Math.round(r.total / 1_000_000) }));
+  const revenueData = (summary.revenueTrend ?? []).map((r) => ({ ...r, totalM: Math.round(r.total / 1_000_000) }));
   const firstName = user?.name?.split(' ')[0] ?? 'Admin';
   const today = new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(
     new Date(),
   );
+  const documentsNeedAttention = summary.documentsNeedAttention ?? [];
 
   return (
     <div className="space-y-6">
@@ -91,106 +97,118 @@ export default function DashboardPage() {
         <p className="mt-0.5 text-sm text-slate-500">{today} · Ringkasan operasional SJW hari ini</p>
       </div>
 
-      {/* Strip metrik — satu kartu, bukan 4 kotak kembar terpisah */}
+      {/* Strip metrik -- cuma nampilin chip buat modul yang role ini bisa akses */}
       <Card>
         <StatChipRow>
-          <StatChip label="Pekerjaan Aktif" value={String(summary.activeWorkOrders)} />
-          <StatChip label="Nilai Kontrak Berjalan" value={formatCurrency(summary.activeContractValue)} />
-          <StatChip
-            label="Invoice Outstanding"
-            value={formatCurrency(summary.outstandingInvoiceTotal)}
-            tone={summary.outstandingInvoiceTotal > 0 ? 'warning' : 'default'}
-          />
-          <StatChip label="Tenaga Kerja Aktif" value={String(summary.activeEmployees)} />
+          {seePekerjaan && <StatChip label="Pekerjaan Aktif" value={String(summary.activeWorkOrders ?? 0)} />}
+          {seeKeuangan && (
+            <StatChip label="Nilai Kontrak Berjalan" value={formatCurrency(summary.activeContractValue ?? 0)} />
+          )}
+          {seeKeuangan && (
+            <StatChip
+              label="Invoice Outstanding"
+              value={formatCurrency(summary.outstandingInvoiceTotal ?? 0)}
+              tone={(summary.outstandingInvoiceTotal ?? 0) > 0 ? 'warning' : 'default'}
+            />
+          )}
+          {seeSdm && <StatChip label="Tenaga Kerja Aktif" value={String(summary.activeEmployees ?? 0)} />}
         </StatChipRow>
       </Card>
 
       {/* Baris asimetris: chart revenue (dominan) + gauge kepatuhan dokumen */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
-          <CardHeader title="Tren Revenue" subtitle="Dari invoice lunas, 6 bulan terakhir (juta rupiah)" />
-          <div className="h-64 p-4">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={revenueData}>
-                <defs>
-                  <linearGradient id="revenueFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#2563eb" stopOpacity={0.35} />
-                    <stop offset="100%" stopColor="#2563eb" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
-                <XAxis dataKey="month" tick={{ fontSize: 12, fontFamily: 'IBM Plex Mono' }} axisLine={false} tickLine={false} />
-                <YAxis
-                  tick={{ fontSize: 12, fontFamily: 'IBM Plex Mono' }}
-                  tickFormatter={(v) => `${v}jt`}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <Tooltip formatter={(v) => [`Rp ${v}jt`, 'Revenue']} />
-                <Area type="monotone" dataKey="totalM" stroke="#2563eb" strokeWidth={2} fill="url(#revenueFill)" />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-        </Card>
+      {(seeKeuangan || seeDokumen) && (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+          {seeKeuangan && (
+            <Card className={seeDokumen ? 'lg:col-span-2' : 'lg:col-span-3'}>
+              <CardHeader title="Tren Revenue" subtitle="Dari invoice lunas, 6 bulan terakhir (juta rupiah)" />
+              <div className="h-64 p-4">
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={revenueData}>
+                    <defs>
+                      <linearGradient id="revenueFill" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#2563eb" stopOpacity={0.35} />
+                        <stop offset="100%" stopColor="#2563eb" stopOpacity={0} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
+                    <XAxis dataKey="month" tick={{ fontSize: 12, fontFamily: 'IBM Plex Mono' }} axisLine={false} tickLine={false} />
+                    <YAxis
+                      tick={{ fontSize: 12, fontFamily: 'IBM Plex Mono' }}
+                      tickFormatter={(v) => `${v}jt`}
+                      axisLine={false}
+                      tickLine={false}
+                    />
+                    <Tooltip formatter={(v) => [`Rp ${v}jt`, 'Revenue']} />
+                    <Area type="monotone" dataKey="totalM" stroke="#2563eb" strokeWidth={2} fill="url(#revenueFill)" />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
+            </Card>
+          )}
 
-        <Card className="flex flex-col items-center justify-center py-8">
-          <RadialGauge value={summary.documentComplianceScore} label="Skor Kepatuhan Dokumen" color="#2563eb" />
-          <p className="mt-5 max-w-[14rem] text-center text-xs text-slate-500">
-            % sertifikasi &amp; dokumen (ISO, SBU) berstatus valid dari total yang terdaftar
-          </p>
-        </Card>
-      </div>
+          {seeDokumen && (
+            <Card className={seeKeuangan ? 'flex flex-col items-center justify-center py-8' : 'lg:col-span-3 flex flex-col items-center justify-center py-8'}>
+              <RadialGauge value={summary.documentComplianceScore ?? 0} label="Skor Kepatuhan Dokumen" color="#2563eb" />
+              <p className="mt-5 max-w-[14rem] text-center text-xs text-slate-500">
+                % sertifikasi &amp; dokumen (ISO, SBU) berstatus valid dari total yang terdaftar
+              </p>
+            </Card>
+          )}
+        </div>
+      )}
 
       {/* Baris kedua: breakdown tipe pekerjaan + donut status */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
-          <CardHeader title="Ringkasan Pekerjaan per Tipe" />
-          <div className="divide-y divide-slate-100 px-5">
-            {typeEntries.map(([type, count]) => (
-              <div key={type} className="flex items-center gap-4 py-4">
-                <span className="h-8 w-1 shrink-0 rounded-full" style={{ backgroundColor: TYPE_COLOR[type] }} />
-                <div className="flex-1">
-                  <p className="text-sm font-medium text-slate-900">{TYPE_LABEL[type] ?? type}</p>
-                  <p className="text-xs text-slate-400">
-                    {count} dari {totalWorkOrders} pekerjaan
-                  </p>
+      {seePekerjaan && (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+          <Card className="lg:col-span-2">
+            <CardHeader title="Ringkasan Pekerjaan per Tipe" />
+            <div className="divide-y divide-slate-100 px-5">
+              {typeEntries.map(([type, count]) => (
+                <div key={type} className="flex items-center gap-4 py-4">
+                  <span className="h-8 w-1 shrink-0 rounded-full" style={{ backgroundColor: TYPE_COLOR[type] }} />
+                  <div className="flex-1">
+                    <p className="text-sm font-medium text-slate-900">{TYPE_LABEL[type] ?? type}</p>
+                    <p className="text-xs text-slate-400">
+                      {count} dari {totalWorkOrders} pekerjaan
+                    </p>
+                  </div>
+                  <span className="font-mono text-lg font-semibold text-slate-900">{count}</span>
                 </div>
-                <span className="font-mono text-lg font-semibold text-slate-900">{count}</span>
-              </div>
-            ))}
-          </div>
-        </Card>
+              ))}
+            </div>
+          </Card>
 
-        <Card>
-          <CardHeader title="Status Pekerjaan" />
-          <div className="h-56 p-4">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie data={statusData} dataKey="value" nameKey="name" innerRadius={48} outerRadius={76} paddingAngle={2}>
-                  {statusData.map((entry) => (
-                    <Cell key={entry.name} fill={STATUS_COLOR[entry.name] ?? '#94a3b8'} />
-                  ))}
-                </Pie>
-                <Tooltip formatter={(v, n) => [v, STATUS_LABEL[n as string] ?? n]} />
-              </PieChart>
-            </ResponsiveContainer>
-          </div>
-          <div className="flex flex-wrap gap-x-4 gap-y-1.5 px-5 pb-4">
-            {statusData.map((s) => (
-              <div key={s.name} className="flex items-center gap-1.5 text-xs text-slate-500">
-                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: STATUS_COLOR[s.name] }} />
-                {STATUS_LABEL[s.name] ?? s.name}
-              </div>
-            ))}
-          </div>
-        </Card>
-      </div>
+          <Card>
+            <CardHeader title="Status Pekerjaan" />
+            <div className="h-56 p-4">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie data={statusData} dataKey="value" nameKey="name" innerRadius={48} outerRadius={76} paddingAngle={2}>
+                    {statusData.map((entry) => (
+                      <Cell key={entry.name} fill={STATUS_COLOR[entry.name] ?? '#94a3b8'} />
+                    ))}
+                  </Pie>
+                  <Tooltip formatter={(v, n) => [v, STATUS_LABEL[n as string] ?? n]} />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+            <div className="flex flex-wrap gap-x-4 gap-y-1.5 px-5 pb-4">
+              {statusData.map((s) => (
+                <div key={s.name} className="flex items-center gap-1.5 text-xs text-slate-500">
+                  <span className="h-2 w-2 rounded-full" style={{ backgroundColor: STATUS_COLOR[s.name] }} />
+                  {STATUS_LABEL[s.name] ?? s.name}
+                </div>
+              ))}
+            </div>
+          </Card>
+        </div>
+      )}
 
-      {summary.documentsNeedAttention.length > 0 && (
+      {seeDokumen && documentsNeedAttention.length > 0 && (
         <Card>
           <CardHeader title="Perlu Perhatian" subtitle="Dokumen & sertifikasi mendekati expired" />
           <div className="divide-y divide-slate-100 px-5">
-            {summary.documentsNeedAttention.map((d) => (
+            {documentsNeedAttention.map((d) => (
               <div key={d.id} className="flex items-center justify-between py-3 text-sm">
                 <span className="text-slate-700">{d.title}</span>
                 <div className="flex items-center gap-3">
@@ -203,37 +221,39 @@ export default function DashboardPage() {
         </Card>
       )}
 
-      <Card>
-        <CardHeader title="Pekerjaan Terbaru" subtitle="5 work order paling baru" />
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-slate-100 text-left text-xs text-slate-500">
-                <th className="px-5 py-3 font-medium">Kode</th>
-                <th className="px-5 py-3 font-medium">Pekerjaan</th>
-                <th className="px-5 py-3 font-medium">Client</th>
-                <th className="px-5 py-3 font-medium">Progress</th>
-                <th className="px-5 py-3 font-medium">Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {recentWorkOrders.map((wo) => (
-                <tr key={wo.id} className="border-b border-slate-50 last:border-0">
-                  <td className="whitespace-nowrap px-5 py-3 font-mono text-xs font-medium text-slate-900">{wo.code}</td>
-                  <td className="px-5 py-3 text-slate-600">{wo.title}</td>
-                  <td className="px-5 py-3 text-slate-600">{wo.client?.name}</td>
-                  <td className="px-5 py-3">
-                    <ProgressBar value={wo.progressPct} />
-                  </td>
-                  <td className="px-5 py-3">
-                    <StatusBadge status={wo.status} />
-                  </td>
+      {seePekerjaan && (
+        <Card>
+          <CardHeader title="Pekerjaan Terbaru" subtitle="5 work order paling baru" />
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-slate-100 text-left text-xs text-slate-500">
+                  <th className="px-5 py-3 font-medium">Kode</th>
+                  <th className="px-5 py-3 font-medium">Pekerjaan</th>
+                  <th className="px-5 py-3 font-medium">Client</th>
+                  <th className="px-5 py-3 font-medium">Progress</th>
+                  <th className="px-5 py-3 font-medium">Status</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </Card>
+              </thead>
+              <tbody>
+                {recentWorkOrders.map((wo) => (
+                  <tr key={wo.id} className="border-b border-slate-50 last:border-0">
+                    <td className="whitespace-nowrap px-5 py-3 font-mono text-xs font-medium text-slate-900">{wo.code}</td>
+                    <td className="px-5 py-3 text-slate-600">{wo.title}</td>
+                    <td className="px-5 py-3 text-slate-600">{wo.client?.name}</td>
+                    <td className="px-5 py-3">
+                      <ProgressBar value={wo.progressPct} />
+                    </td>
+                    <td className="px-5 py-3">
+                      <StatusBadge status={wo.status} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
     </div>
   );
 }

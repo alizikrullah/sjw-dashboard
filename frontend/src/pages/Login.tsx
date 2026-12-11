@@ -1,12 +1,13 @@
 import { useState, type FormEvent } from 'react';
-import { Factory } from 'lucide-react';
+import { Factory, Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { ApiClientError } from '@/lib/api';
 
 export default function LoginPage() {
   const { login } = useAuth();
-  const [email, setEmail] = useState('admin@sjw-dashboard.local');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -31,7 +32,7 @@ export default function LoginPage() {
             <Factory size={24} />
           </div>
           <h1 className="text-lg font-semibold text-slate-900">SJW Dashboard</h1>
-          <p className="text-sm text-slate-500">Sumber Jayatama Wiguna — all-in-one dashboard</p>
+          <p className="text-sm text-slate-500">Sumber Jayatama Wiguna - all-in-one dashboard</p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -42,18 +43,30 @@ export default function LoginPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
+              autoFocus
               className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
             />
           </div>
           <div>
             <label className="mb-1 block text-xs font-medium text-slate-600">Password</label>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
-            />
+            <div className="relative">
+              <input
+                type={showPassword ? 'text' : 'password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 pr-10 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                tabIndex={-1}
+                aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
+                className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-slate-600"
+              >
+                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+              </button>
+            </div>
           </div>
 
           {error && <p className="text-xs text-rose-600">{error}</p>}
@@ -66,10 +79,6 @@ export default function LoginPage() {
             {loading ? 'Masuk...' : 'Masuk'}
           </button>
         </form>
-
-        <p className="mt-5 text-center text-[11px] text-slate-400">
-          Demo login: admin@sjw-dashboard.local / Admin123!
-        </p>
       </div>
     </div>
   );

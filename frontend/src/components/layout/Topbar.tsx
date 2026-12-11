@@ -9,6 +9,7 @@ const TITLES: Record<string, string> = {
   '/inventaris': 'Inventaris',
   '/dokumen': 'Dokumen & Sertifikasi',
   '/klien': 'Klien',
+  '/pengaturan': 'Pengaturan',
 };
 
 export function Topbar() {
@@ -20,7 +21,7 @@ export function Topbar() {
   if (!title) {
     return (
       <header className="flex h-16 shrink-0 items-center justify-end border-b border-slate-200 bg-white px-6">
-        <UserMenu name={user?.name} role={user?.role} onLogout={logout} />
+        <UserMenu name={user?.name} roleLabel={user?.role.label} onLogout={logout} />
       </header>
     );
   }
@@ -28,17 +29,17 @@ export function Topbar() {
   return (
     <header className="flex h-16 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-6">
       <h1 className="text-lg font-semibold text-slate-900">{title}</h1>
-      <UserMenu name={user?.name} role={user?.role} onLogout={logout} />
+      <UserMenu name={user?.name} roleLabel={user?.role.label} onLogout={logout} />
     </header>
   );
 }
 
-function UserMenu({ name, role, onLogout }: { name?: string; role?: string; onLogout: () => void }) {
+function UserMenu({ name, roleLabel, onLogout }: { name?: string; roleLabel?: string; onLogout: () => void }) {
   return (
     <div className="flex items-center gap-4">
       <div className="text-right">
-        <p className="text-sm font-medium text-slate-900">{name ?? '—'}</p>
-        <p className="text-xs text-slate-500">{role ?? ''}</p>
+        <p className="text-sm font-medium text-slate-900">{name ?? '-'}</p>
+        <p className="text-xs text-slate-500">{roleLabel ?? ''}</p>
       </div>
       <button
         onClick={onLogout}

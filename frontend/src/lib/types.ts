@@ -8,6 +8,30 @@ export type DocumentCategory = 'SERTIFIKAT_ISO' | 'SBU' | 'KONTRAK' | 'LAINNYA';
 export type DocumentStatus = 'VALID' | 'PERLU_PERPANJANGAN' | 'EXPIRED';
 export type ClientStatus = 'ACTIVE' | 'INACTIVE';
 
+export type ModuleKey = 'PEKERJAAN' | 'KEUANGAN' | 'SDM' | 'INVENTARIS' | 'DOKUMEN' | 'KLIEN';
+export type PermissionLevel = 'NONE' | 'VIEW' | 'FULL';
+export type PermissionMap = Record<ModuleKey, PermissionLevel>;
+
+export interface RoleSummary {
+  id: string;
+  key: string;
+  label: string;
+  isSuperRole: boolean;
+}
+
+export interface RoleWithPermissions extends RoleSummary {
+  permissions: { module: ModuleKey; level: PermissionLevel }[];
+  _count?: { users: number };
+}
+
+export interface UserAccount {
+  id: string;
+  name: string;
+  email: string;
+  createdAt?: string;
+  role: RoleSummary;
+}
+
 export interface ClientCompany {
   id: string;
   name: string;
@@ -91,14 +115,14 @@ export interface CompanyDocument {
 }
 
 export interface DashboardSummary {
-  activeWorkOrders: number;
-  activeContractValue: number;
-  outstandingInvoiceTotal: number;
-  activeEmployees: number;
-  inventoryLowCount: number;
-  documentsNeedAttention: { id: string; title: string; status: string; expiryDate: string | null }[];
-  documentComplianceScore: number;
-  statusBreakdown: Record<string, number>;
-  typeBreakdown: Record<string, number>;
-  revenueTrend: { month: string; total: number }[];
+  activeWorkOrders?: number;
+  activeContractValue?: number;
+  outstandingInvoiceTotal?: number;
+  activeEmployees?: number;
+  inventoryLowCount?: number;
+  documentsNeedAttention?: { id: string; title: string; status: string; expiryDate: string | null }[];
+  documentComplianceScore?: number;
+  statusBreakdown?: Record<string, number>;
+  typeBreakdown?: Record<string, number>;
+  revenueTrend?: { month: string; total: number }[];
 }
