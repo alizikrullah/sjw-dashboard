@@ -14,7 +14,7 @@ export function StatChip({
   tone?: 'default' | 'warning' | 'danger';
 }) {
   return (
-    <div className="flex flex-1 flex-col gap-1 px-5 py-4 first:pl-0 last:pr-0">
+    <div className="flex flex-1 flex-col gap-1 px-5 py-4">
       <span className="text-xs font-medium text-slate-500">{label}</span>
       <span
         className={clsx(
