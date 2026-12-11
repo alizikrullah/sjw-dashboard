@@ -18,11 +18,15 @@ export function errorHandler(err: any, _req: Request, res: Response, _next: Next
   if (err instanceof ZodError) {
     return res.status(400).json({ error: { message: 'Validation error', details: err.flatten() } });
   }
-  const status = err.status || 500;
-  const message = err.message || 'Internal server error';
-  if (status >= 500) {
-    // eslint-disable-next-line no-console
-    console.error(err);
+
+  if (err instanceof ApiError) {
+    return res.status(err.status).json({ error: { message: err.message } });
   }
-  res.status(status).json({ error: { message } });
+
+  // Error ga terduga (koneksi DB putus, bug, dst) -- JANGAN pernah kirim err.message
+  // asli ke client, bisa bocorin stack trace/path file/detail internal. Log di server,
+  // client cuma dapet pesan generik.
+  // eslint-disable-next-line no-console
+  console.error(err);
+  res.status(500).json({ error: { message: 'Terjadi kesalahan di server, coba lagi beberapa saat.' } });
 }

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { prisma } from '../lib/prisma';
 import { asyncHandler } from '../lib/asyncHandler';
 import { requireAuth } from '../middleware/auth';
+import { requirePermission } from '../middleware/permission';
 import { ApiError } from '../middleware/errorHandler';
 
 const router = Router();
@@ -20,6 +21,8 @@ const documentSchema = z.object({
 
 router.get(
   '/',
+  requireAuth,
+  requirePermission('DOKUMEN', 'VIEW'),
   asyncHandler(async (req, res) => {
     const { category } = req.query as Record<string, string | undefined>;
     const documents = await prisma.companyDocument.findMany({
@@ -32,6 +35,8 @@ router.get(
 
 router.get(
   '/:id',
+  requireAuth,
+  requirePermission('DOKUMEN', 'VIEW'),
   asyncHandler(async (req, res) => {
     const document = await prisma.companyDocument.findUnique({ where: { id: req.params.id } });
     if (!document) throw new ApiError(404, 'Dokumen tidak ditemukan');
@@ -42,6 +47,7 @@ router.get(
 router.post(
   '/',
   requireAuth,
+  requirePermission('DOKUMEN', 'FULL'),
   asyncHandler(async (req, res) => {
     const body = documentSchema.parse(req.body);
     const document = await prisma.companyDocument.create({ data: body });
@@ -52,6 +58,7 @@ router.post(
 router.patch(
   '/:id',
   requireAuth,
+  requirePermission('DOKUMEN', 'FULL'),
   asyncHandler(async (req, res) => {
     const body = documentSchema.partial().parse(req.body);
     const document = await prisma.companyDocument.update({ where: { id: req.params.id }, data: body });
@@ -62,6 +69,7 @@ router.patch(
 router.delete(
   '/:id',
   requireAuth,
+  requirePermission('DOKUMEN', 'FULL'),
   asyncHandler(async (req, res) => {
     await prisma.companyDocument.delete({ where: { id: req.params.id } });
     res.status(204).send();

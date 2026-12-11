@@ -1,11 +1,17 @@
 import jwt, { type SignOptions } from 'jsonwebtoken';
 import { env } from '../config/env';
 
+export type ModuleKey = 'PEKERJAAN' | 'KEUANGAN' | 'SDM' | 'INVENTARIS' | 'DOKUMEN' | 'KLIEN';
+export type PermissionLevel = 'NONE' | 'VIEW' | 'FULL';
+
 export interface JwtPayload {
   sub: string;
   email: string;
-  role: string;
   name: string;
+  roleKey: string;
+  roleLabel: string;
+  isSuperRole: boolean;
+  permissions: Record<ModuleKey, PermissionLevel>;
 }
 
 export function signToken(payload: JwtPayload): string {

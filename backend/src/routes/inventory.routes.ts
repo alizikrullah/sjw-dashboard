@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { prisma } from '../lib/prisma';
 import { asyncHandler } from '../lib/asyncHandler';
 import { requireAuth } from '../middleware/auth';
+import { requirePermission } from '../middleware/permission';
 import { ApiError } from '../middleware/errorHandler';
 
 const router = Router();
@@ -19,6 +20,8 @@ const inventorySchema = z.object({
 
 router.get(
   '/',
+  requireAuth,
+  requirePermission('INVENTARIS', 'VIEW'),
   asyncHandler(async (req, res) => {
     const { category, status } = req.query as Record<string, string | undefined>;
     const items = await prisma.inventoryItem.findMany({
@@ -34,6 +37,8 @@ router.get(
 
 router.get(
   '/:id',
+  requireAuth,
+  requirePermission('INVENTARIS', 'VIEW'),
   asyncHandler(async (req, res) => {
     const item = await prisma.inventoryItem.findUnique({
       where: { id: req.params.id },
@@ -47,6 +52,7 @@ router.get(
 router.post(
   '/',
   requireAuth,
+  requirePermission('INVENTARIS', 'FULL'),
   asyncHandler(async (req, res) => {
     const body = inventorySchema.parse(req.body);
     const item = await prisma.inventoryItem.create({ data: body });
@@ -57,6 +63,7 @@ router.post(
 router.patch(
   '/:id',
   requireAuth,
+  requirePermission('INVENTARIS', 'FULL'),
   asyncHandler(async (req, res) => {
     const body = inventorySchema.partial().parse(req.body);
     const item = await prisma.inventoryItem.update({ where: { id: req.params.id }, data: body });
@@ -67,6 +74,7 @@ router.patch(
 router.delete(
   '/:id',
   requireAuth,
+  requirePermission('INVENTARIS', 'FULL'),
   asyncHandler(async (req, res) => {
     await prisma.inventoryItem.delete({ where: { id: req.params.id } });
     res.status(204).send();

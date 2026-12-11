@@ -13,6 +13,8 @@ import inventoryRoutes from './routes/inventory.routes';
 import invoicesRoutes from './routes/invoices.routes';
 import documentsRoutes from './routes/documents.routes';
 import dashboardRoutes from './routes/dashboard.routes';
+import usersRoutes from './routes/users.routes';
+import rolesRoutes from './routes/roles.routes';
 
 export function createApp() {
   const app = express();
@@ -32,6 +34,8 @@ export function createApp() {
   app.use('/api/invoices', invoicesRoutes);
   app.use('/api/documents', documentsRoutes);
   app.use('/api/dashboard', dashboardRoutes);
+  app.use('/api/users', usersRoutes);
+  app.use('/api/roles', rolesRoutes);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

@@ -1,12 +1,17 @@
 import { Router } from 'express';
 import { prisma } from '../lib/prisma';
 import { asyncHandler } from '../lib/asyncHandler';
+import { requireAuth, type AuthRequest } from '../middleware/auth';
 
 const router = Router();
 
 router.get(
   '/summary',
-  asyncHandler(async (_req, res) => {
+  requireAuth,
+  asyncHandler(async (req: AuthRequest, res) => {
+    const perms = req.user!.permissions;
+    const canSee = (m: keyof typeof perms) => req.user!.isSuperRole || perms[m] !== 'NONE';
+
     const [activeWorkOrders, allWorkOrders, invoices, activeEmployees, inventoryLow, documents, allDocuments] =
       await Promise.all([
         prisma.workOrder.count({ where: { status: 'BERJALAN' } }),
@@ -57,18 +62,32 @@ router.get(
         ? 100
         : Math.round((allDocuments.filter((d) => d.status === 'VALID').length / allDocuments.length) * 100);
 
+    // Widget di-gate sesuai modul sumbernya -- role yang ga punya akses modul itu
+    // ga dikirimin datanya sama sekali (bukan cuma disembunyiin di UI).
     res.json({
       data: {
-        activeWorkOrders,
-        activeContractValue,
-        outstandingInvoiceTotal,
-        activeEmployees,
-        inventoryLowCount: inventoryLow,
-        documentsNeedAttention: documents,
-        documentComplianceScore,
-        statusBreakdown,
-        typeBreakdown,
-        revenueTrend,
+        ...(canSee('PEKERJAAN')
+          ? {
+              activeWorkOrders,
+              statusBreakdown,
+              typeBreakdown,
+            }
+          : {}),
+        ...(canSee('KEUANGAN')
+          ? {
+              activeContractValue,
+              outstandingInvoiceTotal,
+              revenueTrend,
+            }
+          : {}),
+        ...(canSee('SDM') ? { activeEmployees } : {}),
+        ...(canSee('INVENTARIS') ? { inventoryLowCount: inventoryLow } : {}),
+        ...(canSee('DOKUMEN')
+          ? {
+              documentsNeedAttention: documents,
+              documentComplianceScore,
+            }
+          : {}),
       },
     });
   }),

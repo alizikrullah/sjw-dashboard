@@ -7,9 +7,44 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-enum Role {
-  ADMIN
-  STAFF
+enum ModuleKey {
+  PEKERJAAN
+  KEUANGAN
+  SDM
+  INVENTARIS
+  DOKUMEN
+  KLIEN
+}
+
+enum PermissionLevel {
+  NONE
+  VIEW
+  FULL
+}
+
+model Role {
+  id          String   @id @default(uuid())
+  key         String   @unique
+  label       String
+  isSuperRole Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  users       User[]
+  permissions RolePermission[]
+
+  @@map("roles")
+}
+
+model RolePermission {
+  id     String          @id @default(uuid())
+  roleId String
+  role   Role            @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  module ModuleKey
+  level  PermissionLevel @default(NONE)
+
+  @@unique([roleId, module])
+  @@map("role_permissions")
 }
 
 model User {
@@ -17,7 +52,8 @@ model User {
   name         String
   email        String   @unique
   passwordHash String
-  role         Role     @default(STAFF)
+  roleId       String
+  role         Role     @relation(fields: [roleId], references: [id])
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 

@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma';
 import { signToken } from '../lib/jwt';
+import { buildAuthUser } from '../lib/authUser';
 import { asyncHandler } from '../lib/asyncHandler';
 import { requireAuth, type AuthRequest } from '../middleware/auth';
 import { ApiError } from '../middleware/errorHandler';
@@ -23,13 +24,11 @@ router.post(
     const valid = await bcrypt.compare(password, user.passwordHash);
     if (!valid) throw new ApiError(401, 'Email atau password salah');
 
-    const token = signToken({ sub: user.id, email: user.email, role: user.role, name: user.name });
-    res.json({
-      data: {
-        token,
-        user: { id: user.id, name: user.name, email: user.email, role: user.role },
-      },
-    });
+    const authUser = await buildAuthUser(user.id);
+    if (!authUser) throw new ApiError(401, 'Email atau password salah');
+
+    const token = signToken(authUser.jwtPayload);
+    res.json({ data: { token, user: authUser.publicUser } });
   }),
 );
 
@@ -37,9 +36,9 @@ router.get(
   '/me',
   requireAuth,
   asyncHandler(async (req: AuthRequest, res) => {
-    const user = await prisma.user.findUnique({ where: { id: req.user!.sub } });
-    if (!user) throw new ApiError(404, 'User tidak ditemukan');
-    res.json({ data: { id: user.id, name: user.name, email: user.email, role: user.role } });
+    const authUser = await buildAuthUser(req.user!.sub);
+    if (!authUser) throw new ApiError(404, 'User tidak ditemukan');
+    res.json({ data: authUser.publicUser });
   }),
 );
 

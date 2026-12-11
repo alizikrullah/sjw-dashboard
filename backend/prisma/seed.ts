@@ -19,7 +19,7 @@ async function main() {
   console.log('Seeding SJW Dashboard dummy data...');
 
   // ---------- Bersihin data demo lama biar seed ini bisa dijalanin ulang (idempotent) ----------
-  // Urutan hapus ngikutin foreign key (anak dulu baru induk). Tabel `user` sengaja ga disentuh (upsert).
+  // Urutan hapus ngikutin foreign key (anak dulu baru induk).
   await prisma.materialUsage.deleteMany({});
   await prisma.workOrderAssignment.deleteMany({});
   await prisma.invoice.deleteMany({});
@@ -28,19 +28,68 @@ async function main() {
   await prisma.inventoryItem.deleteMany({});
   await prisma.employee.deleteMany({});
   await prisma.client.deleteMany({});
+  await prisma.user.deleteMany({});
+  await prisma.rolePermission.deleteMany({});
+  await prisma.role.deleteMany({});
 
-  // ---------- User (login demo) ----------
-  const passwordHash = await bcrypt.hash('Admin123!', 10);
-  await prisma.user.upsert({
-    where: { email: 'admin@sjw-dashboard.local' },
-    update: {},
-    create: {
-      name: 'Admin SJW',
-      email: 'admin@sjw-dashboard.local',
-      passwordHash,
-      role: 'ADMIN',
+  // ---------- Roles & permission matrix ----------
+  // Owner & Developer: akses sama persis (isSuperRole, bypass semua cek permission),
+  // beda cuma di label/tampilan. Admin: full akses 6 modul bisnis tapi ga bisa buka
+  // Pengaturan. Staff-* cuma akses modul yang relevan ke kerjaannya.
+  const roleDefs = [
+    { key: 'OWNER', label: 'Owner', isSuperRole: true, perms: {} },
+    { key: 'DEVELOPER', label: 'Developer', isSuperRole: true, perms: {} },
+    {
+      key: 'ADMIN',
+      label: 'Admin',
+      isSuperRole: false,
+      perms: { PEKERJAAN: 'FULL', KEUANGAN: 'FULL', SDM: 'FULL', INVENTARIS: 'FULL', DOKUMEN: 'FULL', KLIEN: 'FULL' },
     },
-  });
+    {
+      key: 'STAFF_SDM',
+      label: 'Staff SDM',
+      isSuperRole: false,
+      perms: { PEKERJAAN: 'VIEW', SDM: 'FULL' },
+    },
+    {
+      key: 'STAFF_FINANCE',
+      label: 'Staff Finance',
+      isSuperRole: false,
+      perms: { PEKERJAAN: 'VIEW', KEUANGAN: 'FULL', INVENTARIS: 'VIEW', KLIEN: 'VIEW' },
+    },
+  ] as const;
+
+  const ALL_MODULES = ['PEKERJAAN', 'KEUANGAN', 'SDM', 'INVENTARIS', 'DOKUMEN', 'KLIEN'] as const;
+  const roleByKey: Record<string, { id: string }> = {};
+
+  for (const def of roleDefs) {
+    const role = await prisma.role.create({
+      data: { key: def.key, label: def.label, isSuperRole: def.isSuperRole },
+    });
+    roleByKey[def.key] = role;
+
+    const perms = def.perms as Partial<Record<(typeof ALL_MODULES)[number], 'VIEW' | 'FULL'>>;
+    const level = (module: (typeof ALL_MODULES)[number]) => (def.isSuperRole ? 'FULL' : (perms[module] ?? 'NONE'));
+
+    await prisma.rolePermission.createMany({
+      data: ALL_MODULES.map((module) => ({ roleId: role.id, module, level: level(module) })),
+    });
+  }
+
+  // ---------- Users (akun beneran per orang, bukan 1 admin generik lagi) ----------
+  const passwordHash = await bcrypt.hash('Admin123!', 10);
+  const userDefs = [
+    { name: 'Aliyu', email: 'aliyu@sjw.com', roleKey: 'DEVELOPER' },
+    { name: 'Nur Said', email: 'nursaid@sjw.com', roleKey: 'OWNER' },
+    { name: 'Ridwan', email: 'ridwan@sjw.com', roleKey: 'ADMIN' },
+    { name: 'Ade R', email: 'ade.r@sjw.com', roleKey: 'STAFF_SDM' },
+    { name: 'Akbar', email: 'akbar@sjw.com', roleKey: 'STAFF_FINANCE' },
+  ];
+  for (const u of userDefs) {
+    await prisma.user.create({
+      data: { name: u.name, email: u.email, passwordHash, roleId: roleByKey[u.roleKey].id },
+    });
+  }
 
   // ---------- Clients ----------
   // Cuma 1 client real buat demo ini: PT Asahimas Flat Glass Tbk (satu-satunya client yang

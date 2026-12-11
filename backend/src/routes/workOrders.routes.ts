@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { prisma } from '../lib/prisma';
 import { asyncHandler } from '../lib/asyncHandler';
 import { requireAuth } from '../middleware/auth';
+import { requirePermission } from '../middleware/permission';
 import { ApiError } from '../middleware/errorHandler';
 
 const router = Router();
@@ -26,6 +27,8 @@ const workOrderSchema = z.object({
 
 router.get(
   '/',
+  requireAuth,
+  requirePermission('PEKERJAAN', 'VIEW'),
   asyncHandler(async (req, res) => {
     const { status, type, clientId } = req.query as Record<string, string | undefined>;
     const workOrders = await prisma.workOrder.findMany({
@@ -46,6 +49,8 @@ router.get(
 
 router.get(
   '/:id',
+  requireAuth,
+  requirePermission('PEKERJAAN', 'VIEW'),
   asyncHandler(async (req, res) => {
     const workOrder = await prisma.workOrder.findUnique({
       where: { id: req.params.id },
@@ -64,6 +69,7 @@ router.get(
 router.post(
   '/',
   requireAuth,
+  requirePermission('PEKERJAAN', 'FULL'),
   asyncHandler(async (req, res) => {
     const body = workOrderSchema.parse(req.body);
     const workOrder = await prisma.workOrder.create({ data: body });
@@ -74,6 +80,7 @@ router.post(
 router.patch(
   '/:id',
   requireAuth,
+  requirePermission('PEKERJAAN', 'FULL'),
   asyncHandler(async (req, res) => {
     const body = workOrderSchema.partial().parse(req.body);
     const workOrder = await prisma.workOrder.update({ where: { id: req.params.id }, data: body });
@@ -84,6 +91,7 @@ router.patch(
 router.delete(
   '/:id',
   requireAuth,
+  requirePermission('PEKERJAAN', 'FULL'),
   asyncHandler(async (req, res) => {
     await prisma.workOrder.delete({ where: { id: req.params.id } });
     res.status(204).send();
