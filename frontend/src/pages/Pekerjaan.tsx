@@ -17,6 +17,20 @@ import { formatCurrency, formatDate } from '@/lib/format';
 const STATUS_OPTIONS: WorkOrderStatus[] = ['BELUM_MULAI', 'BERJALAN', 'SELESAI', 'TERTUNDA'];
 const TYPE_OPTIONS: WorkOrderType[] = ['PROYEK', 'MAINTENANCE'];
 
+const STATUS_DOT_COLOR: Record<WorkOrderStatus, string> = {
+  BERJALAN: '#2563eb',
+  SELESAI: '#059669',
+  TERTUNDA: '#e11d48',
+  BELUM_MULAI: '#94a3b8',
+};
+
+const STATUS_LABEL_SHORT: Record<WorkOrderStatus, string> = {
+  BERJALAN: 'Berjalan',
+  SELESAI: 'Selesai',
+  TERTUNDA: 'Tertunda',
+  BELUM_MULAI: 'Belum Mulai',
+};
+
 type FormState = {
   code: string;
   title: string;
@@ -98,6 +112,13 @@ export default function PekerjaanPage() {
     });
   }, [workOrders, statusFilter, typeFilter, search]);
 
+  // Distribusi status dari data yang sama persis dengan tabel di bawah (bukan API/angka terpisah)
+  const statusCounts = useMemo(() => {
+    const counts: Record<WorkOrderStatus, number> = { BERJALAN: 0, SELESAI: 0, TERTUNDA: 0, BELUM_MULAI: 0 };
+    for (const wo of workOrders) counts[wo.status]++;
+    return counts;
+  }, [workOrders]);
+
   function openCreate() {
     setEditing(null);
     setForm(EMPTY_FORM);
@@ -152,6 +173,26 @@ export default function PekerjaanPage() {
 
   return (
     <div className="space-y-4">
+      {/* Strip distribusi status -- klik buat langsung filter tabel di bawah, bukan cuma dekorasi */}
+      <Card className="flex flex-wrap items-center gap-2 p-3">
+        {STATUS_OPTIONS.map((s) => {
+          const active = statusFilter === s;
+          return (
+            <button
+              key={s}
+              onClick={() => setStatusFilter(active ? '' : s)}
+              className={`flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition-colors ${
+                active ? 'bg-blue-50 ring-1 ring-inset ring-blue-200' : 'hover:bg-slate-50'
+              }`}
+            >
+              <span className="h-2 w-2 rounded-full" style={{ backgroundColor: STATUS_DOT_COLOR[s] }} />
+              <span className="text-slate-600">{STATUS_LABEL_SHORT[s]}</span>
+              <span className="font-mono font-semibold text-slate-900">{statusCounts[s]}</span>
+            </button>
+          );
+        })}
+      </Card>
+
       <div className="flex flex-wrap items-center gap-3">
         <input
           placeholder="Cari kode / judul / client..."

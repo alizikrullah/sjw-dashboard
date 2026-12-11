@@ -7,6 +7,7 @@ import type { Employee } from '@/lib/types';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { StatChip, StatChipRow } from '@/components/ui/StatChip';
+import { RadialGauge } from '@/components/ui/RadialGauge';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
@@ -66,6 +67,8 @@ export default function SdmPage() {
   const expiringSoon = employees.filter(
     (e) => e.k3ExpiryDate && new Date(e.k3ExpiryDate).getTime() - Date.now() < 30 * 24 * 60 * 60 * 1000,
   ).length;
+  // Skor kepatuhan K3 beneran dihitung dari data karyawan, bukan angka karangan.
+  const k3Score = employees.length === 0 ? 100 : Math.round((k3Certified / employees.length) * 100);
 
   function openCreate() {
     setEditing(null);
@@ -119,14 +122,22 @@ export default function SdmPage() {
 
   return (
     <div className="space-y-6">
-      <Card>
-        <CardHeader title="Ringkasan SDM" icon={<Users size={16} />} />
-        <StatChipRow>
-          <StatChip label="Total Tenaga Kerja Aktif" value={String(active)} />
-          <StatChip label="Bersertifikat K3" value={String(k3Certified)} />
-          <StatChip label="Sertifikasi Segera Expire" value={String(expiringSoon)} tone={expiringSoon > 0 ? 'warning' : 'default'} />
-        </StatChipRow>
-      </Card>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <Card className="lg:col-span-2">
+          <CardHeader title="Ringkasan SDM" icon={<Users size={16} />} />
+          <StatChipRow>
+            <StatChip label="Total Tenaga Kerja Aktif" value={String(active)} />
+            <StatChip label="Bersertifikat K3" value={String(k3Certified)} />
+            <StatChip label="Sertifikasi Segera Expire" value={String(expiringSoon)} tone={expiringSoon > 0 ? 'warning' : 'default'} />
+          </StatChipRow>
+        </Card>
+        <Card className="flex flex-col items-center justify-center py-6">
+          <RadialGauge value={k3Score} label="Kepatuhan Sertifikasi K3" color="#059669" size={128} />
+          <p className="mt-4 max-w-[13rem] text-center text-xs text-slate-500">
+            % tenaga kerja bersertifikat K3 dari total yang terdaftar
+          </p>
+        </Card>
+      </div>
 
       {canEdit && (
         <div className="flex justify-end">
@@ -166,7 +177,7 @@ export default function SdmPage() {
                   <td className="px-5 py-3 text-slate-500">{emp.department ?? '-'}</td>
                   <td className="px-5 py-3 text-xs text-slate-400">{emp.skills ?? '-'}</td>
                   <td className="px-5 py-3">
-                    {emp.k3Certified ? <Badge variant="success">Tersertifikasi</Badge> : <Badge variant="neutral">-</Badge>}
+                    {emp.k3Certified ? <Badge variant="success">Tersertifikasi</Badge> : <span className="text-xs text-slate-400">-</span>}
                   </td>
                   <td className="px-5 py-3 font-mono text-xs text-slate-500">{formatDate(emp.k3ExpiryDate)}</td>
                   <td className="whitespace-nowrap px-5 py-3 font-mono text-xs text-slate-500">

@@ -133,6 +133,27 @@ export default function KeuanganPage() {
           <StatChip label="Outstanding" value={formatCurrency(totals.outstanding)} tone="warning" />
           <StatChip label="Jatuh Tempo" value={formatCurrency(totals.overdue)} tone="danger" />
         </StatChipRow>
+        {/* Komposisi invoice beneran merepresentasikan proporsi data, bukan dekorasi */}
+        {totals.total > 0 && (
+          <div className="px-5 pb-5">
+            <div className="flex h-2 w-full overflow-hidden rounded-full bg-slate-100">
+              <div className="h-full bg-emerald-500" style={{ width: `${(totals.lunas / totals.total) * 100}%` }} />
+              <div className="h-full bg-amber-400" style={{ width: `${(totals.outstanding / totals.total) * 100}%` }} />
+              <div className="h-full bg-rose-500" style={{ width: `${(totals.overdue / totals.total) * 100}%` }} />
+            </div>
+            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
+              <span className="flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-emerald-500" /> Lunas {Math.round((totals.lunas / totals.total) * 100)}%
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-amber-400" /> Outstanding {Math.round((totals.outstanding / totals.total) * 100)}%
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-rose-500" /> Jatuh Tempo {Math.round((totals.overdue / totals.total) * 100)}%
+              </span>
+            </div>
+          </div>
+        )}
       </Card>
 
       {canEdit && (
