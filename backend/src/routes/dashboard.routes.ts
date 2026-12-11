@@ -7,7 +7,7 @@ const router = Router();
 router.get(
   '/summary',
   asyncHandler(async (_req, res) => {
-    const [activeWorkOrders, allWorkOrders, invoices, activeEmployees, inventoryLow, documents] =
+    const [activeWorkOrders, allWorkOrders, invoices, activeEmployees, inventoryLow, documents, allDocuments] =
       await Promise.all([
         prisma.workOrder.count({ where: { status: 'BERJALAN' } }),
         prisma.workOrder.findMany({ select: { status: true, type: true, contractValue: true } }),
@@ -18,6 +18,7 @@ router.get(
           where: { status: { in: ['PERLU_PERPANJANGAN', 'EXPIRED'] } },
           select: { id: true, title: true, status: true, expiryDate: true },
         }),
+        prisma.companyDocument.findMany({ select: { status: true } }),
       ]);
 
     const activeContractValue = allWorkOrders
@@ -50,6 +51,12 @@ router.get(
       .slice(-6)
       .map(([month, total]) => ({ month, total }));
 
+    // Skor kepatuhan dokumen & sertifikasi (% dokumen berstatus VALID dari semua dokumen)
+    const documentComplianceScore =
+      allDocuments.length === 0
+        ? 100
+        : Math.round((allDocuments.filter((d) => d.status === 'VALID').length / allDocuments.length) * 100);
+
     res.json({
       data: {
         activeWorkOrders,
@@ -58,6 +65,7 @@ router.get(
         activeEmployees,
         inventoryLowCount: inventoryLow,
         documentsNeedAttention: documents,
+        documentComplianceScore,
         statusBreakdown,
         typeBreakdown,
         revenueTrend,
