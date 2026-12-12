@@ -31,5 +31,9 @@ export function StatChip({
 }
 
 export function StatChipRow({ children }: { children: React.ReactNode }) {
-  return <div className="flex flex-wrap divide-x divide-slate-100">{children}</div>;
+  return (
+    <div className="grid grid-cols-2 divide-x divide-y divide-slate-100 sm:flex sm:flex-wrap sm:divide-y-0">
+      {children}
+    </div>
+  );
 }

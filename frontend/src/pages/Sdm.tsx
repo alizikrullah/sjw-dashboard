@@ -149,7 +149,7 @@ export default function SdmPage() {
 
       <Card>
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full min-w-[760px] whitespace-nowrap text-sm">
             <thead>
               <tr className="border-b border-slate-100 text-left text-xs text-slate-500">
                 <th className="px-5 py-3 font-medium">Nama</th>
@@ -220,16 +220,16 @@ export default function SdmPage() {
       >
         <form onSubmit={handleSubmit} className="space-y-3">
           {formError && <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-600">{formError}</p>}
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <TextField label="Nama" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
             <TextField label="Posisi" required value={form.position} onChange={(e) => setForm({ ...form, position: e.target.value })} />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <TextField label="Departemen" value={form.department} onChange={(e) => setForm({ ...form, department: e.target.value })} />
             <TextField label="Telepon" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
           </div>
           <TextField label="Skill (pisahkan koma)" value={form.skills} onChange={(e) => setForm({ ...form, skills: e.target.value })} />
-          <div className="grid grid-cols-2 gap-3 items-end">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:items-end">
             <TextField label="Tanggal Expiry K3" type="date" value={form.k3ExpiryDate} onChange={(e) => setForm({ ...form, k3ExpiryDate: e.target.value })} />
             <label className="flex items-center gap-2 pb-2 text-sm text-slate-700">
               <input type="checkbox" checked={form.k3Certified} onChange={(e) => setForm({ ...form, k3Certified: e.target.checked })} className="rounded border-slate-300" />

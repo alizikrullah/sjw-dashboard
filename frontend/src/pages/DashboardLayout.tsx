@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/lib/auth';
 import type { ModuleKey } from '@/lib/types';
@@ -14,10 +14,14 @@ const PATH_MODULE: Record<string, ModuleKey> = {
   '/klien': 'KLIEN',
 };
 
+const COLLAPSE_STORAGE_KEY = 'sjw_sidebar_collapsed';
+
 export default function DashboardLayout() {
   const { user, loading, can } = useAuth();
   const navigate = useNavigate();
   const { pathname } = useLocation();
+  const [collapsed, setCollapsed] = useState(() => window.localStorage.getItem(COLLAPSE_STORAGE_KEY) === '1');
+  const [mobileOpen, setMobileOpen] = useState(false);
 
   useEffect(() => {
     if (!loading && !user) {
@@ -39,6 +43,17 @@ export default function DashboardLayout() {
     }
   }, [pathname, user, can, navigate]);
 
+  // Drawer mobile nutup otomatis tiap pindah halaman.
+  useEffect(() => {
+    setMobileOpen(false);
+  }, [pathname]);
+
+  function toggleCollapsed() {
+    const next = !collapsed;
+    setCollapsed(next);
+    window.localStorage.setItem(COLLAPSE_STORAGE_KEY, next ? '1' : '0');
+  }
+
   if (loading) {
     return <div className="flex min-h-screen items-center justify-center text-sm text-slate-400">Memuat...</div>;
   }
@@ -47,10 +62,15 @@ export default function DashboardLayout() {
 
   return (
     <div className="flex h-screen overflow-hidden">
-      <Sidebar />
+      <Sidebar
+        collapsed={collapsed}
+        onToggleCollapsed={toggleCollapsed}
+        mobileOpen={mobileOpen}
+        onCloseMobile={() => setMobileOpen(false)}
+      />
       <div className="flex flex-1 flex-col overflow-hidden">
-        <Topbar />
-        <main className="flex-1 overflow-y-auto bg-slate-50 p-6">
+        <Topbar onOpenMobileMenu={() => setMobileOpen(true)} />
+        <main className="flex-1 overflow-y-auto bg-slate-50 p-4 lg:p-6">
           <Outlet />
         </main>
       </div>

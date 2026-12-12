@@ -166,7 +166,7 @@ export default function KeuanganPage() {
 
       <Card>
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full min-w-[820px] whitespace-nowrap text-sm">
             <thead>
               <tr className="border-b border-slate-100 text-left text-xs text-slate-500">
                 <th className="px-5 py-3 font-medium">No. Invoice</th>
@@ -252,11 +252,11 @@ export default function KeuanganPage() {
               </option>
             ))}
           </SelectField>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <TextField label="Tanggal Terbit" type="date" required value={form.issueDate} onChange={(e) => setForm({ ...form, issueDate: e.target.value })} />
             <TextField label="Jatuh Tempo" type="date" required value={form.dueDate} onChange={(e) => setForm({ ...form, dueDate: e.target.value })} />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <TextField label="Nominal (Rp)" type="number" required value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} />
             <SelectField label="Status" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as InvoiceStatus })}>
               {STATUS_OPTIONS.map((s) => (

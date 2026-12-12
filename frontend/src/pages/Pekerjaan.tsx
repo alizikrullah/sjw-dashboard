@@ -193,40 +193,42 @@ export default function PekerjaanPage() {
         })}
       </Card>
 
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
         <input
           placeholder="Cari kode / judul / client..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="w-64 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-blue-500"
+          className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-blue-500 sm:w-64"
         />
-        <select
-          value={typeFilter}
-          onChange={(e) => setTypeFilter(e.target.value)}
-          className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-blue-500"
-        >
-          <option value="">Semua Tipe</option>
-          {TYPE_OPTIONS.map((t) => (
-            <option key={t} value={t}>
-              {t === 'PROYEK' ? 'Proyek' : 'Kontrak Maintenance'}
-            </option>
-          ))}
-        </select>
-        <select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-blue-500"
-        >
-          <option value="">Semua Status</option>
-          {STATUS_OPTIONS.map((s) => (
-            <option key={s} value={s}>
-              {s.replace('_', ' ')}
-            </option>
-          ))}
-        </select>
-        <span className="text-xs text-slate-400">{filtered.length} pekerjaan</span>
+        <div className="flex flex-wrap gap-3">
+          <select
+            value={typeFilter}
+            onChange={(e) => setTypeFilter(e.target.value)}
+            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-blue-500"
+          >
+            <option value="">Semua Tipe</option>
+            {TYPE_OPTIONS.map((t) => (
+              <option key={t} value={t}>
+                {t === 'PROYEK' ? 'Proyek' : 'Kontrak Maintenance'}
+              </option>
+            ))}
+          </select>
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-blue-500"
+          >
+            <option value="">Semua Status</option>
+            {STATUS_OPTIONS.map((s) => (
+              <option key={s} value={s}>
+                {s.replace('_', ' ')}
+              </option>
+            ))}
+          </select>
+          <span className="flex items-center text-xs text-slate-400">{filtered.length} pekerjaan</span>
+        </div>
         {canEdit && (
-          <Button onClick={openCreate} className="ml-auto">
+          <Button onClick={openCreate} className="sm:ml-auto">
             <Plus size={16} /> Tambah Pekerjaan
           </Button>
         )}
@@ -234,7 +236,7 @@ export default function PekerjaanPage() {
 
       <Card>
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full min-w-[900px] whitespace-nowrap text-sm">
             <thead>
               <tr className="border-b border-slate-100 text-left text-xs text-slate-500">
                 <th className="px-5 py-3 font-medium">Kode</th>
@@ -323,7 +325,7 @@ export default function PekerjaanPage() {
       >
         <form onSubmit={handleSubmit} className="space-y-3">
           {formError && <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-600">{formError}</p>}
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <TextField label="Kode Pekerjaan" required value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} />
             <SelectField label="Client" required value={form.clientId} onChange={(e) => setForm({ ...form, clientId: e.target.value })}>
               <option value="">Pilih client...</option>
@@ -335,7 +337,7 @@ export default function PekerjaanPage() {
             </SelectField>
           </div>
           <TextField label="Judul Pekerjaan" required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <SelectField label="Tipe" value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value as WorkOrderType })}>
               <option value="PROYEK">Proyek</option>
               <option value="MAINTENANCE">Kontrak Maintenance</option>
@@ -353,12 +355,12 @@ export default function PekerjaanPage() {
             </SelectField>
           </div>
           <TextField label="Detail Lokasi (opsional)" value={form.siteDetail} onChange={(e) => setForm({ ...form, siteDetail: e.target.value })} />
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <TextField label="Tanggal Mulai" type="date" required value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })} />
             <TextField label="Target Selesai" type="date" value={form.targetDate} onChange={(e) => setForm({ ...form, targetDate: e.target.value })} />
             <TextField label="Progress (%)" type="number" min={0} max={100} value={form.progressPct} onChange={(e) => setForm({ ...form, progressPct: Number(e.target.value) })} />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <TextField label="Nilai Kontrak (Rp)" type="number" value={form.contractValue} onChange={(e) => setForm({ ...form, contractValue: e.target.value })} />
             <TextField label="PIC" value={form.picName} onChange={(e) => setForm({ ...form, picName: e.target.value })} />
           </div>

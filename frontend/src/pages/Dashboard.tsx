@@ -273,7 +273,7 @@ export default function DashboardPage() {
         <Card>
           <CardHeader title="Pekerjaan Terbaru" subtitle="5 work order paling baru" />
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="w-full min-w-[640px] whitespace-nowrap text-sm">
               <thead>
                 <tr className="border-b border-slate-100 text-left text-xs text-slate-500">
                   <th className="px-5 py-3 font-medium">Kode</th>

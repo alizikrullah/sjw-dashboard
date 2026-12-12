@@ -165,7 +165,7 @@ export default function InventarisPage() {
 
       <Card>
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full min-w-[680px] whitespace-nowrap text-sm">
             <thead>
               <tr className="border-b border-slate-100 text-left text-xs text-slate-500">
                 <th className="px-5 py-3 font-medium">Nama Item</th>
@@ -233,7 +233,7 @@ export default function InventarisPage() {
         <form onSubmit={handleSubmit} className="space-y-3">
           {formError && <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-600">{formError}</p>}
           <TextField label="Nama Item" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <SelectField label="Kategori" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value as InventoryCategory })}>
               {Object.entries(CATEGORY_LABEL).map(([key, label]) => (
                 <option key={key} value={key}>
@@ -249,7 +249,7 @@ export default function InventarisPage() {
               ))}
             </SelectField>
           </div>
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <TextField label="Jumlah Stok" type="number" required value={form.quantity} onChange={(e) => setForm({ ...form, quantity: e.target.value })} />
             <TextField label="Satuan" required placeholder="pcs, kg, unit..." value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} />
             <TextField label="Ambang Minimum" type="number" value={form.minThreshold} onChange={(e) => setForm({ ...form, minThreshold: e.target.value })} />

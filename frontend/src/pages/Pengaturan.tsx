@@ -107,7 +107,7 @@ export default function PengaturanPage() {
           </Button>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full min-w-[480px] whitespace-nowrap text-sm">
             <thead>
               <tr className="border-b border-slate-100 text-left text-xs text-slate-500">
                 <th className="px-5 py-3 font-medium">Nama</th>
@@ -151,7 +151,7 @@ export default function PengaturanPage() {
       <Card>
         <CardHeader title="Matrix Role & Akses" subtitle="Siapa bisa akses modul apa (dikelola lewat database, bukan hardcode)" />
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full min-w-[640px] whitespace-nowrap text-sm">
             <thead>
               <tr className="border-b border-slate-100 text-left text-xs text-slate-500">
                 <th className="px-5 py-3 font-medium">Role</th>

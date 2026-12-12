@@ -201,7 +201,7 @@ export default function DokumenPage() {
         <form onSubmit={handleSubmit} className="space-y-3">
           {formError && <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-600">{formError}</p>}
           <TextField label="Judul Dokumen" required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <SelectField label="Kategori" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value as DocumentCategory })}>
               {Object.entries(CATEGORY_LABEL).map(([key, label]) => (
                 <option key={key} value={key}>
@@ -218,7 +218,7 @@ export default function DokumenPage() {
             </SelectField>
           </div>
           <TextField label="Diterbitkan Oleh" value={form.issuedBy} onChange={(e) => setForm({ ...form, issuedBy: e.target.value })} />
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <TextField label="Tanggal Terbit" type="date" value={form.issueDate} onChange={(e) => setForm({ ...form, issueDate: e.target.value })} />
             <TextField label="Tanggal Expired" type="date" value={form.expiryDate} onChange={(e) => setForm({ ...form, expiryDate: e.target.value })} />
           </div>
