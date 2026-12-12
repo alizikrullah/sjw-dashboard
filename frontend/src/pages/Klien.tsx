@@ -200,7 +200,7 @@ export default function KlienPage() {
         <form onSubmit={handleSubmit} className="space-y-3">
           {formError && <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-600">{formError}</p>}
           <TextField label="Nama Perusahaan" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <TextField label="Industri" value={form.industry} onChange={(e) => setForm({ ...form, industry: e.target.value })} />
             <SelectField label="Status" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as ClientStatus })}>
               <option value="ACTIVE">Aktif</option>
@@ -208,7 +208,7 @@ export default function KlienPage() {
             </SelectField>
           </div>
           <TextField label="Alamat" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} />
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <TextField label="Nama Kontak" value={form.contactName} onChange={(e) => setForm({ ...form, contactName: e.target.value })} />
             <TextField label="Telepon" value={form.contactPhone} onChange={(e) => setForm({ ...form, contactPhone: e.target.value })} />
           </div>

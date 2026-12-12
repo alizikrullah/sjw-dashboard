@@ -8,7 +8,8 @@
 node_modules/
 
 # Build output
-frontend/dist/
+frontend/.next/
+frontend/out/
 backend/dist/
 
 # Docker volumes (data postgres lokal)

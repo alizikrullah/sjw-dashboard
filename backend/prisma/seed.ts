@@ -103,7 +103,7 @@ async function main() {
       contactPhone: '0267-xxxxxxx',
       contactEmail: 'procurement@asahimas.example',
       status: 'ACTIVE',
-      notes: 'Client flagship SJW — kontrak maintenance rutin + beberapa proyek sparepart custom.',
+      notes: 'Client flagship SJW, kontrak maintenance rutin + beberapa proyek sparepart custom.',
     },
   });
 

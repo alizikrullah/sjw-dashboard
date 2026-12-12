@@ -19,7 +19,7 @@ export function requirePermission(module: ModuleKey, minLevel: PermissionLevel) 
   };
 }
 
-/** Middleware: cuma role super (Owner/Developer) yang boleh lewat — buat Pengaturan. */
+/** Middleware: cuma role super (Owner/Developer) yang boleh lewat, buat Pengaturan. */
 export function requireSuperRole(req: AuthRequest, _res: Response, next: NextFunction) {
   if (!req.user) throw new ApiError(401, 'Unauthorized');
   if (!req.user.isSuperRole) throw new ApiError(403, 'Cuma Owner/Developer yang bisa akses Pengaturan');

@@ -13,6 +13,6 @@ export default defineConfig({
   },
   server: {
     port: 3000,
-    host: true, // bind semua interface, bukan cuma 127.0.0.1 — biar bisa diakses via SSH forward/LAN
+    host: true, // bind semua interface, bukan cuma 127.0.0.1, biar bisa diakses via SSH forward/LAN
   },
 })
