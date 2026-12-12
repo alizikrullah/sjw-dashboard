@@ -14,15 +14,16 @@ export function StatChip({
   tone?: 'default' | 'warning' | 'danger';
 }) {
   return (
-    <div className="flex flex-1 flex-col gap-1 px-5 py-4">
-      <span className="text-xs font-medium text-slate-500">{label}</span>
+    <div className="flex min-w-0 flex-1 flex-col gap-1 px-4 py-3.5 sm:px-5 sm:py-4">
+      <span className="truncate text-xs font-medium text-slate-500">{label}</span>
       <span
         className={clsx(
-          'font-mono text-xl font-semibold tracking-tight',
+          'truncate font-mono text-base font-semibold tracking-tight sm:text-xl',
           tone === 'danger' && 'text-rose-600',
           tone === 'warning' && 'text-amber-600',
           tone === 'default' && 'text-slate-900',
         )}
+        title={value}
       >
         {value}
       </span>
@@ -32,7 +33,7 @@ export function StatChip({
 
 export function StatChipRow({ children }: { children: React.ReactNode }) {
   return (
-    <div className="grid grid-cols-2 divide-x divide-y divide-slate-100 sm:flex sm:flex-wrap sm:divide-y-0">
+    <div className="grid grid-cols-1 divide-y divide-slate-100 min-[400px]:grid-cols-2 min-[400px]:divide-x sm:flex sm:flex-wrap sm:divide-y-0">
       {children}
     </div>
   );
