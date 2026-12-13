@@ -21,6 +21,20 @@ function monthRange(month: number, year: number): { start: Date; end: Date } {
   return { start, end };
 }
 
+// Rate flat sejagad per jam kerja, placeholder sesuai arahan Ali ("200 ribu
+// dulu deh") -- belum per-posisi/per-karyawan, gampang diubah di satu titik
+// ini kalau nanti mau dibikin lebih canggih (per-role rate, dll).
+const RATE_PER_HOUR = 200000;
+
+function hoursBetween(jamMulai: string | null, jamSelesai: string | null): number {
+  if (!jamMulai || !jamSelesai) return 0;
+  const [h1, m1] = jamMulai.split(':').map(Number);
+  const [h2, m2] = jamSelesai.split(':').map(Number);
+  if ([h1, m1, h2, m2].some((n) => Number.isNaN(n))) return 0;
+  const diffMinutes = h2 * 60 + m2 - (h1 * 60 + m1);
+  return diffMinutes > 0 ? diffMinutes / 60 : 0;
+}
+
 async function findEmployeeForUser(userId: string) {
   const employee = await prisma.employee.findUnique({ where: { userId } });
   if (!employee) throw new ApiError(404, 'Akun ini belum terhubung ke data karyawan. Minta admin SDM link-in dulu.');
@@ -151,6 +165,41 @@ router.get(
       .sort((a, b) => a.picName.localeCompare(b.picName));
 
     res.json({ data: { date: dateStr, groups: data } });
+  }),
+);
+
+router.get(
+  '/payroll',
+  requireAuth,
+  requirePermission('SDM', 'VIEW'),
+  asyncHandler(async (req, res) => {
+    const now = new Date();
+    const month = Number(req.query.month) || now.getUTCMonth() + 1;
+    const year = Number(req.query.year) || now.getUTCFullYear();
+    const { start, end } = monthRange(month, year);
+
+    const [employees, attendances] = await Promise.all([
+      prisma.employee.findMany({ where: { active: true }, orderBy: { name: 'asc' }, select: { id: true, name: true, position: true } }),
+      prisma.attendance.findMany({
+        where: { date: { gte: start, lt: end }, status: 'HADIR' },
+        select: { employeeId: true, jamMulai: true, jamSelesai: true },
+      }),
+    ]);
+
+    const hoursByEmployee = new Map<string, number>();
+    for (const a of attendances) {
+      const hours = hoursBetween(a.jamMulai, a.jamSelesai);
+      hoursByEmployee.set(a.employeeId, (hoursByEmployee.get(a.employeeId) ?? 0) + hours);
+    }
+
+    const rows = employees
+      .map((e) => {
+        const totalHours = Math.round((hoursByEmployee.get(e.id) ?? 0) * 100) / 100;
+        return { employeeId: e.id, employeeName: e.name, position: e.position, totalHours, totalSalary: Math.round(totalHours * RATE_PER_HOUR) };
+      })
+      .filter((r) => r.totalHours > 0);
+
+    res.json({ data: { month, year, ratePerHour: RATE_PER_HOUR, rows } });
   }),
 );
 
