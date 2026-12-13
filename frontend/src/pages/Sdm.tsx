@@ -70,6 +70,17 @@ export default function SdmPage() {
   // Skor kepatuhan K3 beneran dihitung dari data karyawan, bukan angka karangan.
   const k3Score = employees.length === 0 ? 100 : Math.round((k3Certified / employees.length) * 100);
 
+  // Breakdown departemen dari data karyawan asli (ngisi ruang kosong di card
+  // Ringkasan SDM dengan insight beneran, bukan dekorasi).
+  const departmentCounts = Object.entries(
+    employees.reduce<Record<string, number>>((acc, e) => {
+      const key = e.department || 'Tanpa Departemen';
+      acc[key] = (acc[key] ?? 0) + 1;
+      return acc;
+    }, {}),
+  ).sort((a, b) => b[1] - a[1]);
+  const maxDeptCount = Math.max(1, ...departmentCounts.map(([, c]) => c));
+
   function openCreate() {
     setEditing(null);
     setForm(EMPTY_FORM);
@@ -130,6 +141,23 @@ export default function SdmPage() {
             <StatChip label="Bersertifikat K3" value={String(k3Certified)} />
             <StatChip label="Sertifikasi Segera Expire" value={String(expiringSoon)} tone={expiringSoon > 0 ? 'warning' : 'default'} />
           </StatChipRow>
+          <div className="border-t border-slate-100 px-5 py-4">
+            <p className="mb-3 text-xs font-medium text-slate-500">Sebaran per Departemen</p>
+            <div className="space-y-2.5">
+              {departmentCounts.map(([dept, count]) => (
+                <div key={dept} className="flex items-center gap-3">
+                  <span className="w-28 shrink-0 truncate text-xs text-slate-600">{dept}</span>
+                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100">
+                    <div
+                      className="h-full rounded-full bg-blue-500"
+                      style={{ width: `${(count / maxDeptCount) * 100}%` }}
+                    />
+                  </div>
+                  <span className="w-4 shrink-0 text-right font-mono text-xs font-semibold text-slate-900">{count}</span>
+                </div>
+              ))}
+            </div>
+          </div>
         </Card>
         <Card className="flex flex-col items-center justify-center py-6">
           <RadialGauge value={k3Score} label="Kepatuhan Sertifikasi K3" color="#059669" size={128} />
