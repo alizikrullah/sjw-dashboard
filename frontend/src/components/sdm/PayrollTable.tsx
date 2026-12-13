@@ -4,7 +4,7 @@ import { api, ApiClientError } from '@/lib/api';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { StatChip, StatChipRow } from '@/components/ui/StatChip';
 import { formatCurrency } from '@/lib/format';
-import { MonthSelector } from './MonthSelector';
+import { MonthSelector } from '@/components/ui/MonthSelector';
 
 interface PayrollRow {
   employeeId: string;

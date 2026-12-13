@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Pencil, Trash2, TrendingDown } from 'lucide-react';
+import { Plus, Pencil, Trash2, TrendingDown, FileDown, FileSpreadsheet } from 'lucide-react';
 import { api, ApiClientError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useCrud } from '@/hooks/useCrud';
@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { TextField, SelectField } from '@/components/ui/FormField';
+import { MonthSelector } from '@/components/ui/MonthSelector';
 import { formatCurrency, formatDate, todayLocal } from '@/lib/format';
 
 const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
@@ -76,6 +77,24 @@ function toForm(inv: Invoice): FormState {
   };
 }
 
+async function downloadReport(month: number, year: number, format: 'pdf' | 'excel') {
+  const token = window.localStorage.getItem('sjw_token');
+  const apiUrl = import.meta.env.VITE_API_URL ?? 'http://localhost:4000';
+  const res = await fetch(`${apiUrl}/api/finance/report/${format}?month=${month}&year=${year}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!res.ok) throw new Error('Gagal export laporan');
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `Laporan-Keuangan-${BULAN[month - 1]}-${year}.${format === 'excel' ? 'xlsx' : 'pdf'}`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
 export default function KeuanganPage() {
   const { can } = useAuth();
   const canEdit = can('KEUANGAN', 'FULL');
@@ -93,6 +112,24 @@ export default function KeuanganPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Invoice | null>(null);
   const [deleting, setDeleting] = useState(false);
+
+  const nowForReport = new Date();
+  const [reportMonth, setReportMonth] = useState(nowForReport.getMonth() + 1);
+  const [reportYear, setReportYear] = useState(nowForReport.getFullYear());
+  const [exportingReport, setExportingReport] = useState<'pdf' | 'excel' | null>(null);
+  const [reportError, setReportError] = useState<string | null>(null);
+
+  async function handleExportReport(format: 'pdf' | 'excel') {
+    setExportingReport(format);
+    setReportError(null);
+    try {
+      await downloadReport(reportMonth, reportYear, format);
+    } catch {
+      setReportError('Gagal export laporan, coba lagi.');
+    } finally {
+      setExportingReport(null);
+    }
+  }
 
   const loadTransactions = useCallback(() => {
     setTxLoading(true);
@@ -229,6 +266,21 @@ export default function KeuanganPage() {
 
       <Card>
         <CardHeader title="Riwayat Transaksi" />
+        <div className="flex flex-col gap-3 border-b border-slate-100 px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <span className="text-xs font-medium text-slate-500">Export Laporan</span>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <MonthSelector month={reportMonth} year={reportYear} onChange={(m, y) => { setReportMonth(m); setReportYear(y); }} />
+            <div className="flex gap-2">
+              <Button variant="ghost" disabled={exportingReport !== null} onClick={() => handleExportReport('pdf')}>
+                <FileDown size={16} /> {exportingReport === 'pdf' ? 'Mengunduh...' : 'PDF'}
+              </Button>
+              <Button variant="ghost" disabled={exportingReport !== null} onClick={() => handleExportReport('excel')}>
+                <FileSpreadsheet size={16} /> {exportingReport === 'excel' ? 'Mengunduh...' : 'Excel'}
+              </Button>
+            </div>
+          </div>
+        </div>
+        {reportError && <p className="mx-5 mt-3 rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-600">{reportError}</p>}
         <div className="overflow-x-auto">
           <table className="w-full min-w-[760px] table-fixed whitespace-nowrap text-sm">
             <thead>

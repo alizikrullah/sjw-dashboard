@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import clsx from 'clsx';
 import { api, ApiClientError } from '@/lib/api';
 import type { AttendanceStatus } from '@/lib/types';
-import { MonthSelector } from './MonthSelector';
+import { MonthSelector } from '@/components/ui/MonthSelector';
 
 interface GridResponse {
   month: number;
