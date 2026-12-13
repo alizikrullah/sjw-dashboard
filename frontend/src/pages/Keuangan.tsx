@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import { Plus, Pencil, Trash2, TrendingDown } from 'lucide-react';
 import { api, ApiClientError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -36,6 +37,7 @@ interface Transaction {
   status: string | null;
   source: 'INVOICE' | 'GAJI';
   sourceId: string | null;
+  linkTo: string | null;
 }
 
 type FormState = {
@@ -256,7 +258,13 @@ export default function KeuanganPage() {
                   <tr key={t.id} className="border-b border-slate-50 last:border-0 hover:bg-slate-50/50">
                     <td className="px-5 py-3 font-mono text-xs text-slate-500">{formatDate(t.date)}</td>
                     <td className="truncate px-5 py-3 font-medium text-slate-900">
-                      {t.description}
+                      {t.linkTo ? (
+                        <Link to={t.linkTo} className="text-blue-600 hover:underline">
+                          {t.description}
+                        </Link>
+                      ) : (
+                        t.description
+                      )}
                       {t.reference && <span className="ml-1.5 font-mono text-xs font-normal text-slate-400">({t.reference})</span>}
                     </td>
                     <td className="truncate px-5 py-3 text-slate-600">{t.counterparty}</td>

@@ -20,6 +20,7 @@ type Transaction = {
   status: string | null;
   source: 'INVOICE' | 'GAJI';
   sourceId: string | null;
+  linkTo: string | null;
 };
 
 // Satu tabel gabungan Pemasukan (Invoice) + Pengeluaran (Gaji, dari jam kerja
@@ -49,6 +50,9 @@ router.get(
       status: inv.status,
       source: 'INVOICE',
       sourceId: inv.id,
+      // Invoice historis (sebelum modul WO ada) ga ketaut ke WO manapun -> ga ada
+      // halaman yang relevan buat di-link, biarin teks biasa.
+      linkTo: inv.workOrderId ? `/pekerjaan/${inv.workOrderId}` : null,
     }));
 
     // Cari semua bulan yang punya absen Hadir -- tiap bulan jadi 1 baris
@@ -84,6 +88,7 @@ router.get(
         status: null,
         source: 'GAJI',
         sourceId: null,
+        linkTo: `/sdm?tab=gaji&month=${month}&year=${year}`,
       });
     }
 

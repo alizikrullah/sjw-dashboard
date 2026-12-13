@@ -20,10 +20,10 @@ interface PayrollResponse {
   rows: PayrollRow[];
 }
 
-export function PayrollTable() {
+export function PayrollTable({ initialMonth, initialYear }: { initialMonth?: number; initialYear?: number }) {
   const now = new Date();
-  const [month, setMonth] = useState(now.getMonth() + 1);
-  const [year, setYear] = useState(now.getFullYear());
+  const [month, setMonth] = useState(initialMonth ?? now.getMonth() + 1);
+  const [year, setYear] = useState(initialYear ?? now.getFullYear());
   const [data, setData] = useState<PayrollResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);

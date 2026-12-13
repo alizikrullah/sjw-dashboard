@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Users, Plus, Pencil, Trash2 } from 'lucide-react';
 import { ApiClientError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -64,7 +65,12 @@ export default function SdmPage() {
   const { can } = useAuth();
   const canEdit = can('SDM', 'FULL');
   const { items: employees, loading, create, update, remove } = useCrud<Employee>('/api/employees');
-  const [activeTab, setActiveTab] = useState<TabKey>('ringkasan');
+  const [searchParams] = useSearchParams();
+  const tabParam = searchParams.get('tab');
+  const initialTab: TabKey = TABS.some((t) => t.key === tabParam) ? (tabParam as TabKey) : 'ringkasan';
+  const [activeTab, setActiveTab] = useState<TabKey>(initialTab);
+  const monthParam = Number(searchParams.get('month'));
+  const yearParam = Number(searchParams.get('year'));
 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Employee | null>(null);
@@ -161,7 +167,12 @@ export default function SdmPage() {
 
       {activeTab === 'absensi' && <AttendanceGrid />}
       {activeTab === 'pekerjaan-pic' && <WorkByPic />}
-      {activeTab === 'gaji' && <PayrollTable />}
+      {activeTab === 'gaji' && (
+        <PayrollTable
+          initialMonth={monthParam >= 1 && monthParam <= 12 ? monthParam : undefined}
+          initialYear={yearParam > 2000 ? yearParam : undefined}
+        />
+      )}
 
       {activeTab === 'ringkasan' && (
         <>
