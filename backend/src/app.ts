@@ -18,6 +18,7 @@ import dashboardRoutes from './routes/dashboard.routes';
 import usersRoutes from './routes/users.routes';
 import rolesRoutes from './routes/roles.routes';
 import attendanceRoutes from './routes/attendance.routes';
+import overtimeRoutes from './routes/overtime.routes';
 import financeRoutes from './routes/finance.routes';
 
 export function createApp() {
@@ -43,6 +44,7 @@ export function createApp() {
   app.use('/api/users', usersRoutes);
   app.use('/api/roles', rolesRoutes);
   app.use('/api/attendance', attendanceRoutes);
+  app.use('/api/overtime', overtimeRoutes);
   app.use('/api/finance', financeRoutes);
 
   app.use(notFoundHandler);

@@ -175,6 +175,7 @@ model Employee {
 
   assignments  WorkOrderAssignment[]
   attendances  Attendance[]
+  overtimes    Overtime[]
 
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
@@ -204,6 +205,32 @@ model Attendance {
 
   @@unique([employeeId, date])
   @@map("attendances")
+}
+
+// Lembur, TERPISAH dari Attendance (jam kerja reguler). Formula konversi jam
+// (lihat lib/overtime.ts) niru persis aturan lembur Indonesia (PP 35/2021):
+// hari kerja biasa jam ke-1 x1.5, jam ke-2 dst x2; hari libur/weekend jam
+// ke-1 s.d. 7 x2, jam ke-8 x3, jam ke-9 dst x4. convertedHours & amount
+// DISIMPEN sbg snapshot pas dibuat (bukan dihitung ulang tiap query) --
+// konsisten sama pola ppnAmount di Invoice, biar histori gaji ga berubah
+// kalau rate per jam berubah di masa depan.
+model Overtime {
+  id             String   @id @default(uuid())
+  employeeId     String
+  employee       Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  date           DateTime @db.Date
+  isRestDay      Boolean  @default(false)
+  jamMulai       String
+  jamSelesai     String
+  convertedHours Decimal  @db.Decimal(6, 2)
+  amount         Decimal  @db.Decimal(14, 2)
+  notes          String?
+
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([employeeId, date])
+  @@map("overtimes")
 }
 
 model WorkOrderAssignment {

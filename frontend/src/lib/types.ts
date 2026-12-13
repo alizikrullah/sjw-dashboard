@@ -69,6 +69,19 @@ export interface Employee {
   assignments?: { workOrder: { id: string; code: string; title: string } }[];
 }
 
+export interface Overtime {
+  id: string;
+  employeeId: string;
+  date: string;
+  isRestDay: boolean;
+  jamMulai: string;
+  jamSelesai: string;
+  convertedHours: number;
+  amount: number;
+  notes?: string | null;
+  employee?: { id: string; name: string; position: string };
+}
+
 export interface Attendance {
   id: string;
   employeeId: string;

@@ -17,11 +17,13 @@ import { formatDate } from '@/lib/format';
 import { AttendanceGrid } from '@/components/sdm/AttendanceGrid';
 import { WorkByPic } from '@/components/sdm/WorkByPic';
 import { PayrollTable } from '@/components/sdm/PayrollTable';
+import { OvertimeTable } from '@/components/sdm/OvertimeTable';
 
 const TABS = [
   { key: 'ringkasan', label: 'Ringkasan' },
   { key: 'absensi', label: 'Absensi' },
   { key: 'pekerjaan-pic', label: 'Pekerjaan per PIC' },
+  { key: 'lembur', label: 'Lembur' },
   { key: 'gaji', label: 'Gaji Karyawan' },
 ] as const;
 type TabKey = (typeof TABS)[number]['key'];
@@ -167,6 +169,12 @@ export default function SdmPage() {
 
       {activeTab === 'absensi' && <AttendanceGrid />}
       {activeTab === 'pekerjaan-pic' && <WorkByPic />}
+      {activeTab === 'lembur' && (
+        <OvertimeTable
+          initialMonth={monthParam >= 1 && monthParam <= 12 ? monthParam : undefined}
+          initialYear={yearParam > 2000 ? yearParam : undefined}
+        />
+      )}
       {activeTab === 'gaji' && (
         <PayrollTable
           initialMonth={monthParam >= 1 && monthParam <= 12 ? monthParam : undefined}
