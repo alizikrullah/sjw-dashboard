@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Plus, Pencil, Trash2, TrendingDown } from 'lucide-react';
 import { api, ApiClientError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useCrud } from '@/hooks/useCrud';
 import type { ClientCompany, Invoice, InvoiceStatus, WorkOrder } from '@/lib/types';
 import { Card, CardHeader } from '@/components/ui/Card';
-import { StatusBadge } from '@/components/ui/Badge';
+import { StatusBadge, Badge } from '@/components/ui/Badge';
 import { StatChip, StatChipRow } from '@/components/ui/StatChip';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
@@ -23,6 +23,19 @@ interface PayrollSummary {
   employeeCount: number;
   totalHours: number;
   totalSalary: number;
+}
+
+interface Transaction {
+  id: string;
+  date: string;
+  type: 'PEMASUKAN' | 'PENGELUARAN';
+  description: string;
+  counterparty: string;
+  reference: string | null;
+  amount: number;
+  status: string | null;
+  source: 'INVOICE' | 'GAJI';
+  sourceId: string | null;
 }
 
 type FormState = {
@@ -60,10 +73,12 @@ function toForm(inv: Invoice): FormState {
 export default function KeuanganPage() {
   const { can } = useAuth();
   const canEdit = can('KEUANGAN', 'FULL');
-  const { items: invoices, loading, create, update, remove } = useCrud<Invoice>('/api/invoices');
+  const { items: invoices, create, update, remove } = useCrud<Invoice>('/api/invoices');
   const [clients, setClients] = useState<ClientCompany[]>([]);
   const [workOrders, setWorkOrders] = useState<WorkOrder[]>([]);
   const [payroll, setPayroll] = useState<PayrollSummary | null>(null);
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [txLoading, setTxLoading] = useState(true);
 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Invoice | null>(null);
@@ -72,6 +87,15 @@ export default function KeuanganPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Invoice | null>(null);
   const [deleting, setDeleting] = useState(false);
+
+  const loadTransactions = useCallback(() => {
+    setTxLoading(true);
+    api
+      .get<Transaction[]>('/api/finance/transactions')
+      .then(setTransactions)
+      .catch(() => {})
+      .finally(() => setTxLoading(false));
+  }, []);
 
   useEffect(() => {
     if (canEdit) {
@@ -82,7 +106,8 @@ export default function KeuanganPage() {
 
   useEffect(() => {
     api.get<PayrollSummary>('/api/attendance/payroll-summary').then(setPayroll).catch(() => {});
-  }, []);
+    loadTransactions();
+  }, [loadTransactions]);
 
   const totals = useMemo(() => {
     const total = invoices.reduce((s, i) => s + Number(i.amount), 0);
@@ -117,6 +142,7 @@ export default function KeuanganPage() {
       if (editing) await update(editing.id, body);
       else await create(body);
       setFormOpen(false);
+      loadTransactions();
     } catch (err) {
       setFormError(err instanceof ApiClientError ? err.message : 'Gagal menyimpan invoice');
     } finally {
@@ -130,6 +156,7 @@ export default function KeuanganPage() {
     try {
       await remove(deleteTarget.id);
       setDeleteTarget(null);
+      loadTransactions();
     } catch (err) {
       setFormError(err instanceof ApiClientError ? err.message : 'Gagal menghapus invoice');
       setDeleteTarget(null);
@@ -194,53 +221,69 @@ export default function KeuanganPage() {
       )}
 
       <Card>
+        <CardHeader title="Riwayat Transaksi" />
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[820px] whitespace-nowrap text-sm">
+          <table className="w-full min-w-[760px] table-fixed whitespace-nowrap text-sm">
             <thead>
               <tr className="border-b border-slate-100 text-left text-xs text-slate-500">
-                <th className="px-5 py-3 font-medium">No. Invoice</th>
-                <th className="px-5 py-3 font-medium">Client</th>
-                <th className="px-5 py-3 font-medium">Pekerjaan Terkait</th>
-                <th className="px-5 py-3 font-medium">Terbit</th>
-                <th className="px-5 py-3 font-medium">Jatuh Tempo</th>
-                <th className="px-5 py-3 font-medium">Nominal</th>
-                <th className="px-5 py-3 font-medium">Status</th>
-                {canEdit && <th className="px-5 py-3 font-medium"></th>}
+                <th className="w-[11%] px-5 py-3 font-medium">Tanggal</th>
+                <th className="w-[27%] px-5 py-3 font-medium">Keterangan</th>
+                <th className="w-[20%] px-5 py-3 font-medium">Pihak</th>
+                <th className="w-[12%] px-5 py-3 font-medium">Tipe</th>
+                <th className="w-[15%] px-5 py-3 font-medium">Nominal</th>
+                <th className="w-[10%] px-5 py-3 font-medium">Status</th>
+                {canEdit && <th className="w-[5%] px-5 py-3 font-medium"></th>}
               </tr>
             </thead>
             <tbody>
-              {loading && (
+              {txLoading && (
                 <tr>
-                  <td colSpan={8} className="px-5 py-6 text-center text-slate-400">
+                  <td colSpan={7} className="px-5 py-6 text-center text-slate-400">
                     Memuat...
                   </td>
                 </tr>
               )}
-              {invoices.map((inv) => (
-                <tr key={inv.id} className="border-b border-slate-50 last:border-0 hover:bg-slate-50/50">
-                  <td className="whitespace-nowrap px-5 py-3 font-mono text-xs font-medium text-slate-900">{inv.number}</td>
-                  <td className="px-5 py-3 text-slate-600">{inv.client?.name}</td>
-                  <td className="whitespace-nowrap px-5 py-3 font-mono text-xs text-slate-500">{inv.workOrder?.code ?? '-'}</td>
-                  <td className="px-5 py-3 font-mono text-xs text-slate-500">{formatDate(inv.issueDate)}</td>
-                  <td className="px-5 py-3 font-mono text-xs text-slate-500">{formatDate(inv.dueDate)}</td>
-                  <td className="px-5 py-3 font-mono font-medium text-slate-900">{formatCurrency(inv.amount)}</td>
-                  <td className="px-5 py-3">
-                    <StatusBadge status={inv.status} />
+              {!txLoading && transactions.length === 0 && (
+                <tr>
+                  <td colSpan={7} className="px-5 py-6 text-center text-slate-400">
+                    Belum ada transaksi.
                   </td>
-                  {canEdit && (
-                    <td className="whitespace-nowrap px-5 py-3">
-                      <div className="flex justify-end gap-1">
-                        <button onClick={() => openEdit(inv)} className="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-blue-600" title="Edit">
-                          <Pencil size={14} />
-                        </button>
-                        <button onClick={() => setDeleteTarget(inv)} className="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-rose-600" title="Hapus">
-                          <Trash2 size={14} />
-                        </button>
-                      </div>
-                    </td>
-                  )}
                 </tr>
-              ))}
+              )}
+              {transactions.map((t) => {
+                const relatedInvoice = t.source === 'INVOICE' ? invoices.find((i) => i.id === t.sourceId) : undefined;
+                return (
+                  <tr key={t.id} className="border-b border-slate-50 last:border-0 hover:bg-slate-50/50">
+                    <td className="px-5 py-3 font-mono text-xs text-slate-500">{formatDate(t.date)}</td>
+                    <td className="truncate px-5 py-3 font-medium text-slate-900">
+                      {t.description}
+                      {t.reference && <span className="ml-1.5 font-mono text-xs font-normal text-slate-400">({t.reference})</span>}
+                    </td>
+                    <td className="truncate px-5 py-3 text-slate-600">{t.counterparty}</td>
+                    <td className="px-5 py-3">
+                      <Badge variant={t.type === 'PEMASUKAN' ? 'success' : 'danger'}>
+                        {t.type === 'PEMASUKAN' ? 'Pemasukan' : 'Pengeluaran'}
+                      </Badge>
+                    </td>
+                    <td className="px-5 py-3 font-mono font-medium text-slate-900">{formatCurrency(t.amount)}</td>
+                    <td className="px-5 py-3">{t.status ? <StatusBadge status={t.status} /> : <span className="text-xs text-slate-400">-</span>}</td>
+                    {canEdit && (
+                      <td className="whitespace-nowrap px-5 py-3">
+                        {relatedInvoice && (
+                          <div className="flex justify-end gap-1">
+                            <button onClick={() => openEdit(relatedInvoice)} className="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-blue-600" title="Edit">
+                              <Pencil size={14} />
+                            </button>
+                            <button onClick={() => setDeleteTarget(relatedInvoice)} className="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-rose-600" title="Hapus">
+                              <Trash2 size={14} />
+                            </button>
+                          </div>
+                        )}
+                      </td>
+                    )}
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
