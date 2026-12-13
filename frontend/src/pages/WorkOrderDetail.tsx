@@ -29,6 +29,7 @@ type EditForm = {
   status: WorkOrderStatus;
   contractValue: string;
   clientPicName: string;
+  sjwPicName: string;
 };
 
 function toEditForm(wo: WorkOrder): EditForm {
@@ -46,7 +47,15 @@ function toEditForm(wo: WorkOrder): EditForm {
     status: wo.status,
     contractValue: wo.contractValue != null ? String(wo.contractValue) : '',
     clientPicName: wo.clientPicName ?? '',
+    sjwPicName: wo.sjwPicName ?? '',
   };
+}
+
+// PROYEK: ada PIC SJW (pengelolaan internal) + client-nya "Penanggung Jawab".
+// Man Power (MAINTENANCE): ga ada PIC SJW, client-nya yang disebut "PIC"
+// (operasional, langsung nerima tenaga kerja yang disalurkan).
+function clientPicLabel(type: WorkOrderType): string {
+  return type === 'PROYEK' ? 'Penanggung Jawab' : 'PIC';
 }
 
 function qty(v: number | string): string {
@@ -124,6 +133,7 @@ export default function WorkOrderDetailPage() {
         targetDate: editForm.targetDate || null,
         contractValue: editForm.contractValue ? Number(editForm.contractValue) : null,
         clientPicName: editForm.clientPicName || null,
+        sjwPicName: editForm.type === 'PROYEK' ? editForm.sjwPicName || null : null,
         progressPct: Number(editForm.progressPct),
       };
       await api.patch(`/api/work-orders/${id}`, body);
@@ -307,9 +317,10 @@ export default function WorkOrderDetailPage() {
 
       {/* Info grid */}
       <Card className="grid grid-cols-1 gap-x-6 gap-y-3 p-5 text-sm sm:grid-cols-2 lg:grid-cols-3">
-        <InfoItem label="Tipe" value={wo.type === 'PROYEK' ? 'Proyek' : 'Kontrak Maintenance'} />
+        <InfoItem label="Tipe" value={wo.type === 'PROYEK' ? 'Proyek' : 'Man Power'} />
         <InfoItem label="Lokasi" value={(wo.location === 'WORKSHOP' ? 'Workshop' : 'On-Site') + (wo.siteDetail ? ` - ${wo.siteDetail}` : '')} />
-        <InfoItem label="PIC" value={wo.clientPicName || '-'} />
+        <InfoItem label={clientPicLabel(wo.type)} value={wo.clientPicName || '-'} />
+        {wo.type === 'PROYEK' && <InfoItem label="PIC SJW" value={wo.sjwPicName || '-'} />}
         <InfoItem label="Tanggal Mulai" value={formatDate(wo.startDate)} />
         <InfoItem label="Target Selesai" value={wo.targetDate ? formatDate(wo.targetDate) : '-'} />
         <InfoItem label="Nilai Kontrak" value={formatCurrency(wo.contractValue)} />
@@ -325,7 +336,7 @@ export default function WorkOrderDetailPage() {
         )}
       </Card>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div className={`grid grid-cols-1 gap-4 ${wo.type === 'PROYEK' || parts.length > 0 ? 'lg:grid-cols-2' : ''}`}>
         {/* List pekerjaan (task checklist) */}
         <Card className="p-5">
           <div className="mb-3 flex items-center justify-between">
@@ -363,7 +374,10 @@ export default function WorkOrderDetailPage() {
           )}
         </Card>
 
-        {/* List part dibutuhkan */}
+        {/* List part dibutuhkan -- form tambah disembunyiin buat Man Power
+            (biasanya ga perlu, material udah dari client), TAPI list tetep
+            ditampilin kalau kebetulan ada data lama nempel di WO itu. */}
+        {(wo.type === 'PROYEK' || parts.length > 0) && (
         <Card className="p-5">
           <h2 className="mb-3 text-sm font-semibold text-slate-900">Material / Part Dibutuhkan</h2>
           <div className="space-y-1.5">
@@ -386,7 +400,7 @@ export default function WorkOrderDetailPage() {
               </div>
             ))}
           </div>
-          {canEdit && (
+          {canEdit && wo.type === 'PROYEK' && (
             <form onSubmit={addPart} className="mt-3 space-y-2 border-t border-slate-100 pt-3">
               {partError && <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-600">{partError}</p>}
               <div className="flex gap-3 text-xs">
@@ -446,6 +460,7 @@ export default function WorkOrderDetailPage() {
             </form>
           )}
         </Card>
+        )}
       </div>
 
       {/* Edit modal */}
@@ -482,7 +497,7 @@ export default function WorkOrderDetailPage() {
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <SelectField label="Tipe" value={editForm.type} onChange={(e) => setEditForm({ ...editForm, type: e.target.value as WorkOrderType })}>
                 <option value="PROYEK">Proyek</option>
-                <option value="MAINTENANCE">Kontrak Maintenance</option>
+                <option value="MAINTENANCE">Man Power</option>
               </SelectField>
               <SelectField label="Lokasi" value={editForm.location} onChange={(e) => setEditForm({ ...editForm, location: e.target.value as 'WORKSHOP' | 'ON_SITE' })}>
                 <option value="WORKSHOP">Workshop</option>
@@ -504,8 +519,11 @@ export default function WorkOrderDetailPage() {
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <TextField label="Nilai Kontrak (Rp)" type="number" value={editForm.contractValue} onChange={(e) => setEditForm({ ...editForm, contractValue: e.target.value })} />
-              <TextField label="PIC" value={editForm.clientPicName} onChange={(e) => setEditForm({ ...editForm, clientPicName: e.target.value })} />
+              <TextField label={clientPicLabel(editForm.type)} value={editForm.clientPicName} onChange={(e) => setEditForm({ ...editForm, clientPicName: e.target.value })} />
             </div>
+            {editForm.type === 'PROYEK' && (
+              <TextField label="PIC SJW" value={editForm.sjwPicName} onChange={(e) => setEditForm({ ...editForm, sjwPicName: e.target.value })} />
+            )}
             <TextareaField label="Deskripsi" value={editForm.description} onChange={(e) => setEditForm({ ...editForm, description: e.target.value })} />
           </form>
         </Modal>

@@ -46,7 +46,7 @@ const TYPE_COLOR: Record<string, string> = {
 
 const TYPE_LABEL: Record<string, string> = {
   PROYEK: 'Proyek',
-  MAINTENANCE: 'Kontrak Maintenance',
+  MAINTENANCE: 'Man Power',
 };
 
 function greeting(): string {

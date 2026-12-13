@@ -116,6 +116,7 @@ export interface WorkOrder {
   status: WorkOrderStatus;
   contractValue?: number | string | null;
   clientPicName?: string | null;
+  sjwPicName?: string | null;
   assignments?: { employee: { id: string; name: string; position: string } }[];
   tasks?: WorkOrderTask[];
   parts?: WorkOrderPart[];

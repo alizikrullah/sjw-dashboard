@@ -142,6 +142,10 @@ model WorkOrder {
   status         WorkOrderStatus @default(BELUM_MULAI)
   contractValue  Decimal?        @db.Decimal(14, 2)
   clientPicName  String?
+  // PIC internal SJW -- cuma relevan buat type PROYEK (ada pengelolaan dari
+  // sisi SJW). Type MAINTENANCE/"Man Power" ga butuh ini karena yang
+  // disalurkan cuma tenaga kerja, ga ada pengelolaan proyek dari SJW.
+  sjwPicName     String?
 
   assignments    WorkOrderAssignment[]
   tasks          WorkOrderTask[]

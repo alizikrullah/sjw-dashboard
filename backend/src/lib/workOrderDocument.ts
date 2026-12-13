@@ -25,7 +25,14 @@ function fmtDate(d: Date | null | undefined): string {
 }
 
 function typeLabel(t: string): string {
-  return t === 'PROYEK' ? 'Proyek' : 'Kontrak Maintenance';
+  return t === 'PROYEK' ? 'Proyek' : 'Man Power';
+}
+
+// PROYEK: ada pengelolaan dari SJW (PIC SJW terisi) + client-nya cuma
+// "Penanggung Jawab" (bukan PIC operasional). Man Power/Maintenance: ga ada
+// PIC SJW, client-nya yang disebut "PIC" (operasional, nerima tenaga kerja).
+function clientPicLabel(t: string): string {
+  return t === 'PROYEK' ? 'Penanggung Jawab' : 'PIC';
 }
 
 function locationLabel(l: string): string {
@@ -66,7 +73,12 @@ function infoCell(label: string, value: string) {
     width: { size: 50, type: WidthType.PERCENTAGE },
     borders: { top: { style: BorderStyle.NONE }, bottom: { style: BorderStyle.NONE }, left: { style: BorderStyle.NONE }, right: { style: BorderStyle.NONE } },
     margins: { top: 60, bottom: 60, left: 0, right: 0 },
-    children: [new Paragraph({ spacing: BODY_SPACING, children: [new TextRun({ text: `${label}: `, bold: true }), new TextRun(value)] })],
+    children: [
+      new Paragraph({
+        spacing: BODY_SPACING,
+        children: label ? [new TextRun({ text: `${label}: `, bold: true }), new TextRun(value)] : [],
+      }),
+    ],
   });
 }
 
@@ -111,8 +123,9 @@ export async function buildWorkOrderDocx(wo: WorkOrderFull, approverName: string
               new TableRow({ children: [infoCell('Judul Pekerjaan', wo.title), infoCell('Client', wo.client.name)] }),
               new TableRow({ children: [infoCell('Tipe', typeLabel(wo.type)), infoCell('Lokasi', locationLabel(wo.location) + (wo.siteDetail ? ` - ${wo.siteDetail}` : ''))] }),
               new TableRow({ children: [infoCell('Tanggal Mulai', fmtDate(wo.startDate)), infoCell('Target Selesai', fmtDate(wo.targetDate))] }),
-              new TableRow({ children: [infoCell('PIC', wo.clientPicName ?? '-'), infoCell('Status', statusLabel(wo.status))] }),
-              new TableRow({ children: [infoCell('Diterbitkan', fmtDate(new Date())), infoCell('Dibuat oleh', sig.dibuat ?? '-')] }),
+              new TableRow({ children: [infoCell(clientPicLabel(wo.type), wo.clientPicName ?? '-'), infoCell('Status', statusLabel(wo.status))] }),
+              ...(wo.type === 'PROYEK' ? [new TableRow({ children: [infoCell('PIC SJW', wo.sjwPicName ?? '-'), infoCell('Diterbitkan', fmtDate(new Date()))] })] : [new TableRow({ children: [infoCell('Diterbitkan', fmtDate(new Date())), infoCell('Dibuat oleh', sig.dibuat ?? '-')] })]),
+              ...(wo.type === 'PROYEK' ? [new TableRow({ children: [infoCell('Dibuat oleh', sig.dibuat ?? '-'), infoCell('', '')] })] : []),
             ],
           }),
 
@@ -142,31 +155,35 @@ export async function buildWorkOrderDocx(wo: WorkOrderFull, approverName: string
             ],
           }),
 
-          sectionHeading('Material / Part Dibutuhkan'),
-          new Table({
-            width: { size: 100, type: WidthType.PERCENTAGE },
-            rows: [
-              new TableRow({
-                children: [
-                  new TableCell({ width: { size: 10, type: WidthType.PERCENTAGE }, margins: { top: 60, bottom: 60, left: 60, right: 60 }, children: [new Paragraph({ children: [new TextRun({ text: 'No', bold: true })] })] }),
-                  new TableCell({ width: { size: 60, type: WidthType.PERCENTAGE }, margins: { top: 60, bottom: 60, left: 60, right: 60 }, children: [new Paragraph({ children: [new TextRun({ text: 'Nama Part/Material', bold: true })] })] }),
-                  new TableCell({ width: { size: 30, type: WidthType.PERCENTAGE }, margins: { top: 60, bottom: 60, left: 60, right: 60 }, children: [new Paragraph({ children: [new TextRun({ text: 'Jumlah', bold: true })] })] }),
-                ],
-              }),
-              ...(wo.parts.length > 0
-                ? wo.parts.map(
-                    (p, i) =>
-                      new TableRow({
-                        children: [
-                          new TableCell({ margins: { top: 60, bottom: 60, left: 60, right: 60 }, children: [new Paragraph({ spacing: BODY_SPACING, children: [new TextRun(String(i + 1))] })] }),
-                          new TableCell({ margins: { top: 60, bottom: 60, left: 60, right: 60 }, children: [new Paragraph({ spacing: BODY_SPACING, children: [new TextRun(partName(p))] })] }),
-                          new TableCell({ margins: { top: 60, bottom: 60, left: 60, right: 60 }, children: [new Paragraph({ spacing: BODY_SPACING, children: [new TextRun(`${p.quantityNeeded} ${p.unit ?? ''}`.trim())] })] }),
-                        ],
-                      }),
-                  )
-                : [new TableRow({ children: [new TableCell({ margins: { top: 60, bottom: 60, left: 60, right: 60 }, children: [new Paragraph('-')] }), new TableCell({ margins: { top: 60, bottom: 60, left: 60, right: 60 }, children: [new Paragraph('Belum ada material')] }), new TableCell({ margins: { top: 60, bottom: 60, left: 60, right: 60 }, children: [new Paragraph('-')] })] })]),
-            ],
-          }),
+          ...(wo.type === 'PROYEK' || wo.parts.length > 0
+            ? [
+                sectionHeading('Material / Part Dibutuhkan'),
+                new Table({
+                  width: { size: 100, type: WidthType.PERCENTAGE },
+                  rows: [
+                    new TableRow({
+                      children: [
+                        new TableCell({ width: { size: 10, type: WidthType.PERCENTAGE }, margins: { top: 60, bottom: 60, left: 60, right: 60 }, children: [new Paragraph({ children: [new TextRun({ text: 'No', bold: true })] })] }),
+                        new TableCell({ width: { size: 60, type: WidthType.PERCENTAGE }, margins: { top: 60, bottom: 60, left: 60, right: 60 }, children: [new Paragraph({ children: [new TextRun({ text: 'Nama Part/Material', bold: true })] })] }),
+                        new TableCell({ width: { size: 30, type: WidthType.PERCENTAGE }, margins: { top: 60, bottom: 60, left: 60, right: 60 }, children: [new Paragraph({ children: [new TextRun({ text: 'Jumlah', bold: true })] })] }),
+                      ],
+                    }),
+                    ...(wo.parts.length > 0
+                      ? wo.parts.map(
+                          (p, i) =>
+                            new TableRow({
+                              children: [
+                                new TableCell({ margins: { top: 60, bottom: 60, left: 60, right: 60 }, children: [new Paragraph({ spacing: BODY_SPACING, children: [new TextRun(String(i + 1))] })] }),
+                                new TableCell({ margins: { top: 60, bottom: 60, left: 60, right: 60 }, children: [new Paragraph({ spacing: BODY_SPACING, children: [new TextRun(partName(p))] })] }),
+                                new TableCell({ margins: { top: 60, bottom: 60, left: 60, right: 60 }, children: [new Paragraph({ spacing: BODY_SPACING, children: [new TextRun(`${p.quantityNeeded} ${p.unit ?? ''}`.trim())] })] }),
+                              ],
+                            }),
+                        )
+                      : [new TableRow({ children: [new TableCell({ margins: { top: 60, bottom: 60, left: 60, right: 60 }, children: [new Paragraph('-')] }), new TableCell({ margins: { top: 60, bottom: 60, left: 60, right: 60 }, children: [new Paragraph('Belum ada material')] }), new TableCell({ margins: { top: 60, bottom: 60, left: 60, right: 60 }, children: [new Paragraph('-')] })] })]),
+                  ],
+                }),
+              ]
+            : []),
 
           new Paragraph({ spacing: { before: 480 }, text: '' }),
 
@@ -218,7 +235,8 @@ export async function buildWorkOrderPdf(wo: WorkOrderFull, approverName: string 
       ['Lokasi', locationLabel(wo.location) + (wo.siteDetail ? ` - ${wo.siteDetail}` : '')],
       ['Tanggal Mulai', fmtDate(wo.startDate)],
       ['Target Selesai', fmtDate(wo.targetDate)],
-      ['PIC', wo.clientPicName ?? '-'],
+      [clientPicLabel(wo.type), wo.clientPicName ?? '-'],
+      ...(wo.type === 'PROYEK' ? ([['PIC SJW', wo.sjwPicName ?? '-']] as [string, string][]) : []),
       ['Status', statusLabel(wo.status)],
       ['Diterbitkan', fmtDate(new Date())],
       ['Dibuat oleh', sig.dibuat ?? '-'],
@@ -250,17 +268,19 @@ export async function buildWorkOrderPdf(wo: WorkOrderFull, approverName: string 
     }
     doc.moveDown(PDF_SECTION_GAP - PDF_ROW_GAP);
 
-    doc.font('Helvetica-Bold').fontSize(12).text('Material / Part Dibutuhkan');
-    doc.moveDown(0.4);
-    doc.fontSize(10).font('Helvetica');
-    if (wo.parts.length > 0) {
-      wo.parts.forEach((p, i) => {
-        doc.text(`${i + 1}. ${partName(p)} - ${p.quantityNeeded} ${p.unit ?? ''}`.trim(), { lineGap: 4 });
+    if (wo.type === 'PROYEK' || wo.parts.length > 0) {
+      doc.font('Helvetica-Bold').fontSize(12).text('Material / Part Dibutuhkan');
+      doc.moveDown(0.4);
+      doc.fontSize(10).font('Helvetica');
+      if (wo.parts.length > 0) {
+        wo.parts.forEach((p, i) => {
+          doc.text(`${i + 1}. ${partName(p)} - ${p.quantityNeeded} ${p.unit ?? ''}`.trim(), { lineGap: 4 });
+          doc.moveDown(PDF_ROW_GAP);
+        });
+      } else {
+        doc.text('Belum ada material.');
         doc.moveDown(PDF_ROW_GAP);
-      });
-    } else {
-      doc.text('Belum ada material.');
-      doc.moveDown(PDF_ROW_GAP);
+      }
     }
 
     doc.moveDown(PDF_SECTION_GAP + 1);

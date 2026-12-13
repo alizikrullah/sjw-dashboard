@@ -48,6 +48,7 @@ type FormState = {
   status: WorkOrderStatus;
   contractValue: string;
   clientPicName: string;
+  sjwPicName: string;
 };
 
 const EMPTY_FORM: FormState = {
@@ -64,7 +65,15 @@ const EMPTY_FORM: FormState = {
   status: 'BELUM_MULAI',
   contractValue: '',
   clientPicName: '',
+  sjwPicName: '',
 };
+
+// PROYEK: ada PIC SJW (pengelolaan internal) + client-nya "Penanggung Jawab".
+// Man Power (MAINTENANCE): ga ada PIC SJW, client-nya yang disebut "PIC"
+// (operasional, langsung nerima tenaga kerja yang disalurkan).
+function clientPicLabel(type: WorkOrderType): string {
+  return type === 'PROYEK' ? 'Penanggung Jawab' : 'PIC';
+}
 
 // Catatan: edit WO sekarang dilakuin dari halaman Rincian (/pekerjaan/:id),
 // bukan dari modal di list ini -- modal di sini cuma buat bikin WO baru.
@@ -124,6 +133,7 @@ export default function PekerjaanPage() {
         targetDate: form.targetDate || null,
         contractValue: form.contractValue ? Number(form.contractValue) : null,
         clientPicName: form.clientPicName || null,
+        sjwPicName: form.type === 'PROYEK' ? form.sjwPicName || null : null,
         progressPct: Number(form.progressPct),
       };
       await create(body);
@@ -187,7 +197,7 @@ export default function PekerjaanPage() {
             <option value="">Semua Tipe</option>
             {TYPE_OPTIONS.map((t) => (
               <option key={t} value={t}>
-                {t === 'PROYEK' ? 'Proyek' : 'Kontrak Maintenance'}
+                {t === 'PROYEK' ? 'Proyek' : 'Man Power'}
               </option>
             ))}
           </select>
@@ -254,7 +264,7 @@ export default function PekerjaanPage() {
                   <td className="px-5 py-3 text-slate-600">{wo.client?.name}</td>
                   <td className="px-5 py-3">
                     <Badge variant={wo.type === 'PROYEK' ? 'info' : 'neutral'}>
-                      {wo.type === 'PROYEK' ? 'Proyek' : 'Maintenance'}
+                      {wo.type === 'PROYEK' ? 'Proyek' : 'Man Power'}
                     </Badge>
                   </td>
                   <td className="px-5 py-3 text-slate-600">{wo.location === 'WORKSHOP' ? 'Workshop' : 'On-Site'}</td>
@@ -322,7 +332,7 @@ export default function PekerjaanPage() {
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <SelectField label="Tipe" value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value as WorkOrderType })}>
               <option value="PROYEK">Proyek</option>
-              <option value="MAINTENANCE">Kontrak Maintenance</option>
+              <option value="MAINTENANCE">Man Power</option>
             </SelectField>
             <SelectField label="Lokasi" value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value as 'WORKSHOP' | 'ON_SITE' })}>
               <option value="WORKSHOP">Workshop</option>
@@ -344,8 +354,11 @@ export default function PekerjaanPage() {
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <TextField label="Nilai Kontrak (Rp)" type="number" value={form.contractValue} onChange={(e) => setForm({ ...form, contractValue: e.target.value })} />
-            <TextField label="PIC" value={form.clientPicName} onChange={(e) => setForm({ ...form, clientPicName: e.target.value })} />
+            <TextField label={clientPicLabel(form.type)} value={form.clientPicName} onChange={(e) => setForm({ ...form, clientPicName: e.target.value })} />
           </div>
+          {form.type === 'PROYEK' && (
+            <TextField label="PIC SJW" value={form.sjwPicName} onChange={(e) => setForm({ ...form, sjwPicName: e.target.value })} />
+          )}
           <TextareaField label="Deskripsi" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
         </form>
       </Modal>
