@@ -275,6 +275,10 @@ model Invoice {
   issueDate   DateTime
   dueDate     DateTime
   amount      Decimal       @db.Decimal(14, 2)
+  // amount = DPP (dasar pengenaan pajak, sebelum pajak). ppnAmount dihitung &
+  // dibekukan saat invoice dibuat (BUKAN dihitung ulang on-the-fly dari rate
+  // sekarang) biar invoice lama ga berubah kalau tarif PPN berubah nanti.
+  ppnAmount   Decimal       @default(0) @db.Decimal(14, 2)
   status      InvoiceStatus @default(DRAFT)
 
   createdAt   DateTime      @default(now())

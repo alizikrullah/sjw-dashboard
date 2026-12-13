@@ -5,6 +5,7 @@ import { asyncHandler } from '../lib/asyncHandler';
 import { requireAuth } from '../middleware/auth';
 import { requirePermission } from '../middleware/permission';
 import { ApiError } from '../middleware/errorHandler';
+import { calculatePpn } from '../lib/tax';
 
 const router = Router();
 
@@ -59,7 +60,7 @@ router.post(
   requirePermission('KEUANGAN', 'FULL'),
   asyncHandler(async (req, res) => {
     const body = invoiceSchema.parse(req.body);
-    const invoice = await prisma.invoice.create({ data: body });
+    const invoice = await prisma.invoice.create({ data: { ...body, ppnAmount: calculatePpn(body.amount) } });
     res.status(201).json({ data: invoice });
   }),
 );
@@ -70,7 +71,8 @@ router.patch(
   requirePermission('KEUANGAN', 'FULL'),
   asyncHandler(async (req, res) => {
     const body = invoiceSchema.partial().parse(req.body);
-    const invoice = await prisma.invoice.update({ where: { id: req.params.id }, data: body });
+    const data = { ...body, ...(body.amount !== undefined ? { ppnAmount: calculatePpn(body.amount) } : {}) };
+    const invoice = await prisma.invoice.update({ where: { id: req.params.id }, data });
     res.json({ data: invoice });
   }),
 );

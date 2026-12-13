@@ -16,7 +16,7 @@ router.get(
       await Promise.all([
         prisma.workOrder.count({ where: { status: 'BERJALAN' } }),
         prisma.workOrder.findMany({ select: { status: true, type: true, contractValue: true } }),
-        prisma.invoice.findMany({ select: { amount: true, status: true, issueDate: true } }),
+        prisma.invoice.findMany({ select: { amount: true, ppnAmount: true, status: true, issueDate: true } }),
         prisma.employee.count({ where: { active: true } }),
         prisma.inventoryItem.count({ where: { status: 'MENIPIS' } }),
         prisma.companyDocument.findMany({
@@ -32,7 +32,7 @@ router.get(
 
     const outstandingInvoiceTotal = invoices
       .filter((i) => i.status !== 'LUNAS')
-      .reduce((sum, i) => sum + Number(i.amount), 0);
+      .reduce((sum, i) => sum + Number(i.amount) + Number(i.ppnAmount), 0);
 
     const statusBreakdown = allWorkOrders.reduce<Record<string, number>>((acc, w) => {
       acc[w.status] = (acc[w.status] ?? 0) + 1;
@@ -49,7 +49,7 @@ router.get(
     for (const inv of invoices) {
       if (inv.status !== 'LUNAS') continue;
       const key = inv.issueDate.toISOString().slice(0, 7); // YYYY-MM
-      monthly[key] = (monthly[key] ?? 0) + Number(inv.amount);
+      monthly[key] = (monthly[key] ?? 0) + Number(inv.amount) + Number(inv.ppnAmount);
     }
     const revenueTrend = Object.entries(monthly)
       .sort(([a], [b]) => a.localeCompare(b))

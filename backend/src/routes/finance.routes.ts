@@ -46,7 +46,7 @@ router.get(
       description: `Invoice ${inv.number}`,
       counterparty: inv.client?.name ?? '-',
       reference: inv.workOrder?.code ?? null,
-      amount: Number(inv.amount),
+      amount: Number(inv.amount) + Number(inv.ppnAmount),
       status: inv.status,
       source: 'INVOICE',
       sourceId: inv.id,

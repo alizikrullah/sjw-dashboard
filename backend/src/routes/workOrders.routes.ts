@@ -6,6 +6,7 @@ import { requireAuth, type AuthRequest } from '../middleware/auth';
 import { requirePermission } from '../middleware/permission';
 import { ApiError } from '../middleware/errorHandler';
 import { buildWorkOrderDocx, buildWorkOrderPdf } from '../lib/workOrderDocument';
+import { calculatePpn } from '../lib/tax';
 
 const router = Router();
 
@@ -150,6 +151,7 @@ router.patch(
           const dueDate = new Date(now);
           dueDate.setUTCDate(dueDate.getUTCDate() + 30); // default term NET-30, Finance bisa ubah
           const number = await generateNextInvoiceNumber(tx, now.getUTCFullYear());
+          const dpp = Number(updated.contractValue ?? 0);
           await tx.invoice.create({
             data: {
               number,
@@ -157,7 +159,8 @@ router.patch(
               workOrderId: updated.id,
               issueDate: now,
               dueDate,
-              amount: updated.contractValue ?? 0,
+              amount: dpp,
+              ppnAmount: calculatePpn(dpp),
               status: 'DRAFT',
             },
           });

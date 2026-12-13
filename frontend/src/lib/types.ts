@@ -134,6 +134,7 @@ export interface Invoice {
   issueDate: string;
   dueDate: string;
   amount: number | string;
+  ppnAmount?: number | string;
   status: InvoiceStatus;
 }
 

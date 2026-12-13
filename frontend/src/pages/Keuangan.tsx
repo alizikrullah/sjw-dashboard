@@ -16,6 +16,10 @@ import { formatCurrency, formatDate, todayLocal } from '@/lib/format';
 
 const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 
+// Tarif tampilan doang -- perhitungan asli & pembekuan nilai tetap di backend
+// (lib/tax.ts), biar single source of truth.
+const PPN_RATE_DISPLAY = 0.11;
+
 const STATUS_OPTIONS: InvoiceStatus[] = ['DRAFT', 'TERKIRIM', 'LUNAS', 'JATUH_TEMPO'];
 
 interface PayrollSummary {
@@ -112,12 +116,13 @@ export default function KeuanganPage() {
   }, [loadTransactions]);
 
   const totals = useMemo(() => {
-    const total = invoices.reduce((s, i) => s + Number(i.amount), 0);
-    const lunas = invoices.filter((i) => i.status === 'LUNAS').reduce((s, i) => s + Number(i.amount), 0);
+    const grand = (i: Invoice) => Number(i.amount) + Number(i.ppnAmount ?? 0);
+    const total = invoices.reduce((s, i) => s + grand(i), 0);
+    const lunas = invoices.filter((i) => i.status === 'LUNAS').reduce((s, i) => s + grand(i), 0);
     const outstanding = invoices
       .filter((i) => i.status === 'TERKIRIM' || i.status === 'DRAFT')
-      .reduce((s, i) => s + Number(i.amount), 0);
-    const overdue = invoices.filter((i) => i.status === 'JATUH_TEMPO').reduce((s, i) => s + Number(i.amount), 0);
+      .reduce((s, i) => s + grand(i), 0);
+    const overdue = invoices.filter((i) => i.status === 'JATUH_TEMPO').reduce((s, i) => s + grand(i), 0);
     return { total, lunas, outstanding, overdue };
   }, [invoices]);
 
@@ -337,7 +342,7 @@ export default function KeuanganPage() {
             <TextField label="Jatuh Tempo" type="date" required value={form.dueDate} onChange={(e) => setForm({ ...form, dueDate: e.target.value })} />
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <TextField label="Nominal (Rp)" type="number" required value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} />
+            <TextField label="Nominal (Rp, sebelum PPN)" type="number" required value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} />
             <SelectField label="Status" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as InvoiceStatus })}>
               {STATUS_OPTIONS.map((s) => (
                 <option key={s} value={s}>
@@ -346,6 +351,18 @@ export default function KeuanganPage() {
               ))}
             </SelectField>
           </div>
+          {Number(form.amount) > 0 && (
+            <div className="space-y-1 rounded-lg bg-slate-50 px-3 py-2.5 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-slate-500">PPN (11%)</span>
+                <span className="font-mono text-slate-700">{formatCurrency(Number(form.amount) * PPN_RATE_DISPLAY)}</span>
+              </div>
+              <div className="flex items-center justify-between border-t border-slate-200 pt-1">
+                <span className="font-medium text-slate-600">Total Tagihan</span>
+                <span className="font-mono font-semibold text-slate-900">{formatCurrency(Number(form.amount) * (1 + PPN_RATE_DISPLAY))}</span>
+              </div>
+            </div>
+          )}
         </form>
       </Modal>
 

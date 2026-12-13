@@ -1,5 +1,6 @@
 import bcrypt from 'bcryptjs';
 import { PrismaClient } from '@prisma/client';
+import { calculatePpn } from '../src/lib/tax';
 
 const prisma = new PrismaClient();
 
@@ -392,22 +393,23 @@ async function main() {
 
   // ---------- Invoices (termasuk histori buat revenue trend chart) ----------
   // Semua invoice sekarang di bawah client Asahimas juga.
+  const invoiceSeed = [
+    { number: 'INV-2026-001', clientId: asahimas.id, workOrderId: wo1.id, issueDate: daysAgo(20), dueDate: daysAgo(5), amount: 42500000, status: 'LUNAS' as const },
+    { number: 'INV-2026-002', clientId: asahimas.id, workOrderId: wo2.id, issueDate: daysAgo(3), dueDate: daysFromNow(27), amount: 25000000, status: 'TERKIRIM' as const },
+    { number: 'INV-2026-003', clientId: asahimas.id, workOrderId: wo3.id, issueDate: daysAgo(10), dueDate: daysAgo(0), amount: 45000000, status: 'LUNAS' as const },
+    { number: 'INV-2026-004', clientId: asahimas.id, workOrderId: wo4.id, issueDate: daysAgo(35), dueDate: daysAgo(5), amount: 18000000, status: 'JATUH_TEMPO' as const },
+    { number: 'INV-2026-005', clientId: asahimas.id, workOrderId: wo5.id, issueDate: daysAgo(14), dueDate: daysFromNow(16), amount: 9600000, status: 'TERKIRIM' as const },
+    // histori bulan lalu buat revenue trend
+    { number: 'INV-2026-H06', clientId: asahimas.id, issueDate: daysAgo(55), dueDate: daysAgo(40), amount: 25000000, status: 'LUNAS' as const },
+    { number: 'INV-2026-H07', clientId: asahimas.id, issueDate: daysAgo(58), dueDate: daysAgo(43), amount: 18000000, status: 'LUNAS' as const },
+    { number: 'INV-2026-H08', clientId: asahimas.id, issueDate: daysAgo(85), dueDate: daysAgo(70), amount: 25000000, status: 'LUNAS' as const },
+    { number: 'INV-2026-H09', clientId: asahimas.id, issueDate: daysAgo(95), dueDate: daysAgo(80), amount: 38000000, status: 'LUNAS' as const },
+    { number: 'INV-2026-H10', clientId: asahimas.id, issueDate: daysAgo(118), dueDate: daysAgo(103), amount: 25000000, status: 'LUNAS' as const },
+    { number: 'INV-2026-H11', clientId: asahimas.id, issueDate: daysAgo(130), dueDate: daysAgo(115), amount: 21000000, status: 'LUNAS' as const },
+    { number: 'INV-2026-H12', clientId: asahimas.id, issueDate: daysAgo(148), dueDate: daysAgo(133), amount: 18000000, status: 'LUNAS' as const },
+  ];
   await prisma.invoice.createMany({
-    data: [
-      { number: 'INV-2026-001', clientId: asahimas.id, workOrderId: wo1.id, issueDate: daysAgo(20), dueDate: daysAgo(5), amount: 42500000, status: 'LUNAS' },
-      { number: 'INV-2026-002', clientId: asahimas.id, workOrderId: wo2.id, issueDate: daysAgo(3), dueDate: daysFromNow(27), amount: 25000000, status: 'TERKIRIM' },
-      { number: 'INV-2026-003', clientId: asahimas.id, workOrderId: wo3.id, issueDate: daysAgo(10), dueDate: daysAgo(0), amount: 45000000, status: 'LUNAS' },
-      { number: 'INV-2026-004', clientId: asahimas.id, workOrderId: wo4.id, issueDate: daysAgo(35), dueDate: daysAgo(5), amount: 18000000, status: 'JATUH_TEMPO' },
-      { number: 'INV-2026-005', clientId: asahimas.id, workOrderId: wo5.id, issueDate: daysAgo(14), dueDate: daysFromNow(16), amount: 9600000, status: 'TERKIRIM' },
-      // histori bulan lalu buat revenue trend
-      { number: 'INV-2026-H06', clientId: asahimas.id, issueDate: daysAgo(55), dueDate: daysAgo(40), amount: 25000000, status: 'LUNAS' },
-      { number: 'INV-2026-H07', clientId: asahimas.id, issueDate: daysAgo(58), dueDate: daysAgo(43), amount: 18000000, status: 'LUNAS' },
-      { number: 'INV-2026-H08', clientId: asahimas.id, issueDate: daysAgo(85), dueDate: daysAgo(70), amount: 25000000, status: 'LUNAS' },
-      { number: 'INV-2026-H09', clientId: asahimas.id, issueDate: daysAgo(95), dueDate: daysAgo(80), amount: 38000000, status: 'LUNAS' },
-      { number: 'INV-2026-H10', clientId: asahimas.id, issueDate: daysAgo(118), dueDate: daysAgo(103), amount: 25000000, status: 'LUNAS' },
-      { number: 'INV-2026-H11', clientId: asahimas.id, issueDate: daysAgo(130), dueDate: daysAgo(115), amount: 21000000, status: 'LUNAS' },
-      { number: 'INV-2026-H12', clientId: asahimas.id, issueDate: daysAgo(148), dueDate: daysAgo(133), amount: 18000000, status: 'LUNAS' },
-    ],
+    data: invoiceSeed.map((inv) => ({ ...inv, ppnAmount: calculatePpn(inv.amount) })),
   });
 
   // ---------- Company Documents (sertifikasi asli SJW dari riset publik) ----------
