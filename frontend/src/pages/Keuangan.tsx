@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Plus, Pencil, Trash2 } from 'lucide-react';
+import { Plus, Pencil, Trash2, TrendingDown } from 'lucide-react';
 import { api, ApiClientError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useCrud } from '@/hooks/useCrud';
@@ -13,7 +13,17 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { TextField, SelectField } from '@/components/ui/FormField';
 import { formatCurrency, formatDate, todayLocal } from '@/lib/format';
 
+const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
 const STATUS_OPTIONS: InvoiceStatus[] = ['DRAFT', 'TERKIRIM', 'LUNAS', 'JATUH_TEMPO'];
+
+interface PayrollSummary {
+  month: number;
+  year: number;
+  employeeCount: number;
+  totalHours: number;
+  totalSalary: number;
+}
 
 type FormState = {
   number: string;
@@ -53,6 +63,7 @@ export default function KeuanganPage() {
   const { items: invoices, loading, create, update, remove } = useCrud<Invoice>('/api/invoices');
   const [clients, setClients] = useState<ClientCompany[]>([]);
   const [workOrders, setWorkOrders] = useState<WorkOrder[]>([]);
+  const [payroll, setPayroll] = useState<PayrollSummary | null>(null);
 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Invoice | null>(null);
@@ -68,6 +79,10 @@ export default function KeuanganPage() {
       api.get<WorkOrder[]>('/api/work-orders').then(setWorkOrders).catch(() => {});
     }
   }, [canEdit]);
+
+  useEffect(() => {
+    api.get<PayrollSummary>('/api/attendance/payroll-summary').then(setPayroll).catch(() => {});
+  }, []);
 
   const totals = useMemo(() => {
     const total = invoices.reduce((s, i) => s + Number(i.amount), 0);
@@ -154,6 +169,20 @@ export default function KeuanganPage() {
             </div>
           </div>
         )}
+      </Card>
+
+      <Card>
+        <CardHeader title="Pengeluaran" icon={<TrendingDown size={16} />} />
+        <StatChipRow>
+          <StatChip
+            label={payroll ? `Gaji Karyawan (${BULAN[payroll.month - 1]} ${payroll.year})` : 'Gaji Karyawan'}
+            value={formatCurrency(payroll?.totalSalary ?? 0)}
+            tone="danger"
+          />
+        </StatChipRow>
+        <p className="px-5 pb-4 text-xs text-slate-500">
+          Dihitung otomatis dari jam kerja absen harian karyawan bulan berjalan. Rincian per karyawan ada di SDM &gt; Gaji Karyawan.
+        </p>
       </Card>
 
       {canEdit && (

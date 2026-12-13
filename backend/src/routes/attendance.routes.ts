@@ -168,6 +168,30 @@ router.get(
   }),
 );
 
+async function computePayrollRows(month: number, year: number) {
+  const { start, end } = monthRange(month, year);
+  const [employees, attendances] = await Promise.all([
+    prisma.employee.findMany({ where: { active: true }, orderBy: { name: 'asc' }, select: { id: true, name: true, position: true } }),
+    prisma.attendance.findMany({
+      where: { date: { gte: start, lt: end }, status: 'HADIR' },
+      select: { employeeId: true, jamMulai: true, jamSelesai: true },
+    }),
+  ]);
+
+  const hoursByEmployee = new Map<string, number>();
+  for (const a of attendances) {
+    const hours = hoursBetween(a.jamMulai, a.jamSelesai);
+    hoursByEmployee.set(a.employeeId, (hoursByEmployee.get(a.employeeId) ?? 0) + hours);
+  }
+
+  return employees
+    .map((e) => {
+      const totalHours = Math.round((hoursByEmployee.get(e.id) ?? 0) * 100) / 100;
+      return { employeeId: e.id, employeeName: e.name, position: e.position, totalHours, totalSalary: Math.round(totalHours * RATE_PER_HOUR) };
+    })
+    .filter((r) => r.totalHours > 0);
+}
+
 router.get(
   '/payroll',
   requireAuth,
@@ -176,30 +200,27 @@ router.get(
     const now = new Date();
     const month = Number(req.query.month) || now.getUTCMonth() + 1;
     const year = Number(req.query.year) || now.getUTCFullYear();
-    const { start, end } = monthRange(month, year);
-
-    const [employees, attendances] = await Promise.all([
-      prisma.employee.findMany({ where: { active: true }, orderBy: { name: 'asc' }, select: { id: true, name: true, position: true } }),
-      prisma.attendance.findMany({
-        where: { date: { gte: start, lt: end }, status: 'HADIR' },
-        select: { employeeId: true, jamMulai: true, jamSelesai: true },
-      }),
-    ]);
-
-    const hoursByEmployee = new Map<string, number>();
-    for (const a of attendances) {
-      const hours = hoursBetween(a.jamMulai, a.jamSelesai);
-      hoursByEmployee.set(a.employeeId, (hoursByEmployee.get(a.employeeId) ?? 0) + hours);
-    }
-
-    const rows = employees
-      .map((e) => {
-        const totalHours = Math.round((hoursByEmployee.get(e.id) ?? 0) * 100) / 100;
-        return { employeeId: e.id, employeeName: e.name, position: e.position, totalHours, totalSalary: Math.round(totalHours * RATE_PER_HOUR) };
-      })
-      .filter((r) => r.totalHours > 0);
-
+    const rows = await computePayrollRows(month, year);
     res.json({ data: { month, year, ratePerHour: RATE_PER_HOUR, rows } });
+  }),
+);
+
+// Dipakai Keuangan buat nampilin Pengeluaran -- cuma total, BUKAN rincian per
+// karyawan (itu tetap domain SDM). Gate KEUANGAN:VIEW sengaja beda dari
+// /payroll (SDM:VIEW) karena Staff-Finance ga tentu punya akses modul SDM
+// tapi tetep perlu liat total gaji buat gambaran keuangan yang utuh.
+router.get(
+  '/payroll-summary',
+  requireAuth,
+  requirePermission('KEUANGAN', 'VIEW'),
+  asyncHandler(async (req, res) => {
+    const now = new Date();
+    const month = Number(req.query.month) || now.getUTCMonth() + 1;
+    const year = Number(req.query.year) || now.getUTCFullYear();
+    const rows = await computePayrollRows(month, year);
+    const totalSalary = rows.reduce((sum, r) => sum + r.totalSalary, 0);
+    const totalHours = rows.reduce((sum, r) => sum + r.totalHours, 0);
+    res.json({ data: { month, year, employeeCount: rows.length, totalHours, totalSalary } });
   }),
 );
 
