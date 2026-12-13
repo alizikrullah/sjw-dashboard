@@ -31,6 +31,8 @@ const STATUS_VARIANT: Record<string, keyof typeof VARIANT_CLASSES> = {
   HADIR: 'success',
   IZIN: 'info',
   SAKIT: 'warning',
+  MASUK: 'success',
+  KELUAR: 'info',
 };
 
 const LABEL: Record<string, string> = {
@@ -58,6 +60,8 @@ const LABEL: Record<string, string> = {
   HADIR: 'Hadir',
   IZIN: 'Izin',
   SAKIT: 'Sakit',
+  MASUK: 'Masuk',
+  KELUAR: 'Keluar',
 };
 
 export function StatusBadge({ status }: { status: string }) {

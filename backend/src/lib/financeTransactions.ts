@@ -13,7 +13,7 @@ export type Transaction = {
   amount: number;
   ppnAmount: number;
   status: string | null;
-  source: 'INVOICE' | 'GAJI';
+  source: 'INVOICE' | 'GAJI' | 'INVENTORY';
   sourceId: string | null;
   linkTo: string | null;
 };
@@ -96,6 +96,35 @@ export async function getTransactions(month?: number, year?: number): Promise<Tr
       source: 'GAJI',
       sourceId: null,
       linkTo: `/sdm?tab=gaji&month=${m}&year=${y}`,
+    });
+  }
+
+  // Pembelian stok (MASUK) yang ada harganya -- KELUAR/pengambilan ga pernah
+  // disini, itu cuma catetan pemakaian, duitnya udah kepake pas beli.
+  const purchaseMovements = await prisma.inventoryMovement.findMany({
+    where: {
+      type: 'MASUK',
+      totalCost: { not: null },
+      ...(month && year
+        ? { date: { gte: new Date(Date.UTC(year, month - 1, 1)), lt: new Date(Date.UTC(year, month, 1)) } }
+        : {}),
+    },
+    include: { inventoryItem: { select: { id: true, name: true } } },
+  });
+  for (const mv of purchaseMovements) {
+    expenseRows.push({
+      id: `inventory-${mv.id}`,
+      date: mv.date,
+      type: 'PENGELUARAN',
+      description: `Pembelian: ${mv.inventoryItem.name}`,
+      counterparty: mv.personName,
+      reference: `${Number(mv.quantity)} unit`,
+      amount: Number(mv.totalCost),
+      ppnAmount: 0,
+      status: null,
+      source: 'INVENTORY',
+      sourceId: mv.id,
+      linkTo: `/inventaris?tab=riwayat&itemId=${mv.inventoryItem.id}`,
     });
   }
 

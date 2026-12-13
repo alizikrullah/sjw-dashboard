@@ -27,6 +27,7 @@ async function main() {
   await prisma.invoice.deleteMany({});
   await prisma.companyDocument.deleteMany({});
   await prisma.workOrder.deleteMany({});
+  await prisma.inventoryMovement.deleteMany({});
   await prisma.inventoryItem.deleteMany({});
   await prisma.attendance.deleteMany({});
   await prisma.employee.deleteMany({});
@@ -273,35 +274,54 @@ async function main() {
 
   // ---------- Inventory ----------
   const platBesi = await prisma.inventoryItem.create({
-    data: { name: 'Plat Besi SS400 10mm', category: 'BAHAN_BAKU', quantity: 150, unit: 'lembar', location: 'Gudang Workshop', status: 'TERSEDIA', minThreshold: 20 },
+    data: { name: 'Plat Besi SS400 10mm', category: 'Bahan Baku', quantity: 150, unit: 'lembar', location: 'Gudang Workshop', status: 'TERSEDIA', minThreshold: 20 },
   });
   const besiAs = await prisma.inventoryItem.create({
-    data: { name: 'Besi As Bubut ST60', category: 'BAHAN_BAKU', quantity: 8, quantityReserved: 12, unit: 'batang', location: 'Gudang Workshop', status: 'MENIPIS', minThreshold: 10 },
+    data: { name: 'Besi As Bubut ST60', category: 'Bahan Baku', quantity: 8, quantityReserved: 12, unit: 'batang', location: 'Gudang Workshop', status: 'MENIPIS', minThreshold: 10 },
   });
   await prisma.inventoryItem.create({
-    data: { name: 'Elektroda Las SMAW RB26', category: 'BAHAN_BAKU', quantity: 40, unit: 'kg', location: 'Gudang Workshop', status: 'TERSEDIA', minThreshold: 15 },
+    data: { name: 'Elektroda Las SMAW RB26', category: 'Bahan Baku', quantity: 40, unit: 'kg', location: 'Gudang Workshop', status: 'TERSEDIA', minThreshold: 15 },
   });
   const yakigataMold = await prisma.inventoryItem.create({
-    data: { name: 'Sparepart Yakigata Mold (WIP)', category: 'SPAREPART_WIP', quantity: 3, unit: 'unit', location: 'Workshop - Line Fabrikasi', status: 'DIPAKAI' },
+    data: { name: 'Sparepart Yakigata Mold (WIP)', category: 'Sparepart (WIP)', quantity: 3, unit: 'unit', location: 'Workshop - Line Fabrikasi', status: 'DIPAKAI' },
   });
   const gearboxWip = await prisma.inventoryItem.create({
-    data: { name: 'Gearbox Custom (WIP)', category: 'SPAREPART_WIP', quantity: 1, quantityReserved: 1, unit: 'unit', location: 'Workshop - Line Fabrikasi', status: 'DIPAKAI' },
+    data: { name: 'Gearbox Custom (WIP)', category: 'Sparepart (WIP)', quantity: 1, quantityReserved: 1, unit: 'unit', location: 'Workshop - Line Fabrikasi', status: 'DIPAKAI' },
   });
   await prisma.inventoryItem.create({
-    data: { name: 'Mesin Bubut Konvensional', category: 'MESIN_ALAT', quantity: 2, unit: 'unit', location: 'Workshop', status: 'TERSEDIA' },
+    data: { name: 'Mesin Bubut Konvensional', category: 'Mesin & Alat', quantity: 2, unit: 'unit', location: 'Workshop', status: 'TERSEDIA' },
   });
   await prisma.inventoryItem.create({
-    data: { name: 'Mesin Milling CNC', category: 'MESIN_ALAT', quantity: 1, unit: 'unit', location: 'Workshop', status: 'MAINTENANCE' },
+    data: { name: 'Mesin Milling CNC', category: 'Mesin & Alat', quantity: 1, unit: 'unit', location: 'Workshop', status: 'MAINTENANCE' },
   });
   await prisma.inventoryItem.create({
-    data: { name: 'Mesin Las SMAW + Genset', category: 'MESIN_ALAT', quantity: 4, unit: 'unit', location: 'Workshop / Site', status: 'DIPAKAI' },
+    data: { name: 'Mesin Las SMAW + Genset', category: 'Mesin & Alat', quantity: 4, unit: 'unit', location: 'Workshop / Site', status: 'DIPAKAI' },
   });
   const helmSafety = await prisma.inventoryItem.create({
-    data: { name: 'Helm Safety & APD Set', category: 'APD', quantity: 25, quantityReserved: 5, unit: 'set', location: 'Gudang APD', status: 'TERSEDIA', minThreshold: 10 },
+    data: { name: 'Helm Safety & APD Set', category: 'APD / Safety', quantity: 25, quantityReserved: 5, unit: 'set', location: 'Gudang APD', status: 'TERSEDIA', minThreshold: 10 },
   });
   await prisma.inventoryItem.create({
-    data: { name: 'Safety Harness', category: 'APD', quantity: 6, unit: 'unit', location: 'Gudang APD', status: 'TERSEDIA', minThreshold: 5 },
+    data: { name: 'Safety Harness', category: 'APD / Safety', quantity: 6, unit: 'unit', location: 'Gudang APD', status: 'TERSEDIA', minThreshold: 5 },
   });
+
+  // Item kecil (sparepart konsumsi) dari data riil gudang SJW -- dipake buat
+  // nunjukin kategori & brand bisa macem-macem, bukan 4 kategori generik doang.
+  const bearingNtn6203 = await prisma.inventoryItem.create({
+    data: { name: 'Bearing NTN 6203 LLU', category: 'Ball Bearing', brand: 'NTN', quantity: 52, unit: 'pcs', location: 'Gudang - Box 3', status: 'TERSEDIA', minThreshold: 10 },
+  });
+  const bautHitamM8x50 = await prisma.inventoryItem.create({
+    data: { name: 'Baut Hexagonal Hitam M8 x 50', category: 'Baut', quantity: 74, unit: 'pcs', location: 'Gudang - Rak Baut', status: 'TERSEDIA', minThreshold: 20 },
+  });
+  const fittingSmc6mm = await prisma.inventoryItem.create({
+    data: { name: 'Push In to Male 6mm x 1/4"', category: 'Fitting Pneumatik', brand: 'SMC', quantity: 34, unit: 'pcs', location: 'Gudang - Rak Pneumatik', status: 'TERSEDIA', minThreshold: 10 },
+  });
+  const selenoidSmc = await prisma.inventoryItem.create({
+    data: { name: 'Selenoid Valve SMC VF3130-4G1-02', category: 'Pneumatik', brand: 'SMC', quantity: 1, unit: 'pcs', location: 'Gudang - Rak Pneumatik', status: 'MENIPIS', minThreshold: 2 },
+  });
+  const matabor6mm = await prisma.inventoryItem.create({
+    data: { name: 'HSS Dia 6.0 mm', category: 'Mata Bor', brand: 'Nachi', quantity: 5, unit: 'pcs', location: 'Gudang - Rak Alat Potong', status: 'TERSEDIA', minThreshold: 3 },
+  });
+
 
   // ---------- List part per WO (reserved vs consumed) ----------
   // wo1 & wo3 (udah berjalan/selesai) -> part udah consumed, stock fisik di atas
@@ -318,6 +338,86 @@ async function main() {
       // yang belum ada di katalog inventaris (ikut muncul di list belanja).
       { workOrderId: wo6.id, inventoryItemId: helmSafety.id, quantityNeeded: 5, unit: 'set', consumed: false },
       { workOrderId: wo6.id, customName: 'Filter Oli Kompresor (belum ada di katalog)', quantityNeeded: 2, unit: 'pcs', consumed: false },
+    ],
+  });
+
+  // ---------- Riwayat pergerakan stok (contoh Pembelian & Pengambilan) ----------
+  // MASUK = restock, ada harga, bakal keitung sbg Pengeluaran di Keuangan.
+  await prisma.inventoryMovement.createMany({
+    data: [
+      {
+        inventoryItemId: bearingNtn6203.id,
+        type: 'MASUK',
+        quantity: 20,
+        quantityBefore: 36,
+        quantityAfter: 56,
+        date: new Date('2026-12-05'),
+        personName: 'Toko Bearing Jaya Abadi',
+        pricePerUnit: 18000,
+        totalCost: 360000,
+        notes: 'Restock rutin bulanan',
+      },
+      {
+        inventoryItemId: bautHitamM8x50.id,
+        type: 'MASUK',
+        quantity: 50,
+        quantityBefore: 24,
+        quantityAfter: 74,
+        date: new Date('2026-12-02'),
+        personName: 'Toko Baut Sumber Rezeki',
+        pricePerUnit: 800,
+        totalCost: 40000,
+        notes: null,
+      },
+      {
+        inventoryItemId: fittingSmc6mm.id,
+        type: 'MASUK',
+        quantity: 10,
+        quantityBefore: 24,
+        quantityAfter: 34,
+        date: new Date('2026-11-28'),
+        personName: 'CV Pneumatik Sentosa',
+        pricePerUnit: 15000,
+        totalCost: 150000,
+        notes: null,
+      },
+      // KELUAR = pengambilan/pemakaian, ga ada harga, ga nyentuh Keuangan.
+      {
+        inventoryItemId: bearingNtn6203.id,
+        type: 'KELUAR',
+        quantity: 4,
+        quantityBefore: 56,
+        quantityAfter: 52,
+        date: new Date('2026-12-10'),
+        personName: 'Pak Ridwan',
+        pricePerUnit: null,
+        totalCost: null,
+        notes: 'Dipake buat PM mesin Asahimas',
+      },
+      {
+        inventoryItemId: matabor6mm.id,
+        type: 'KELUAR',
+        quantity: 2,
+        quantityBefore: 7,
+        quantityAfter: 5,
+        date: new Date('2026-12-08'),
+        personName: 'Pak Agus',
+        pricePerUnit: null,
+        totalCost: null,
+        notes: null,
+      },
+      {
+        inventoryItemId: selenoidSmc.id,
+        type: 'KELUAR',
+        quantity: 1,
+        quantityBefore: 2,
+        quantityAfter: 1,
+        date: new Date('2026-12-01'),
+        personName: 'Pak Didik',
+        pricePerUnit: null,
+        totalCost: null,
+        notes: '1 rusak, sisa tinggal 1',
+      },
     ],
   });
 

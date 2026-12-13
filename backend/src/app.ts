@@ -10,6 +10,7 @@ import clientsRoutes from './routes/clients.routes';
 import workOrdersRoutes from './routes/workOrders.routes';
 import employeesRoutes from './routes/employees.routes';
 import inventoryRoutes from './routes/inventory.routes';
+import inventoryMovementsRoutes from './routes/inventoryMovements.routes';
 import invoicesRoutes from './routes/invoices.routes';
 import documentsRoutes from './routes/documents.routes';
 import dashboardRoutes from './routes/dashboard.routes';
@@ -33,6 +34,7 @@ export function createApp() {
   app.use('/api/work-orders', workOrdersRoutes);
   app.use('/api/employees', employeesRoutes);
   app.use('/api/inventory', inventoryRoutes);
+  app.use('/api/inventory-movements', inventoryMovementsRoutes);
   app.use('/api/invoices', invoicesRoutes);
   app.use('/api/documents', documentsRoutes);
   app.use('/api/dashboard', dashboardRoutes);

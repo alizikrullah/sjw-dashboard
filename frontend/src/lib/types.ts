@@ -1,8 +1,8 @@
 export type WorkOrderType = 'PROYEK' | 'MAINTENANCE';
 export type WorkLocation = 'WORKSHOP' | 'ON_SITE';
 export type WorkOrderStatus = 'BELUM_MULAI' | 'BERJALAN' | 'PENAGIHAN' | 'SELESAI' | 'TERTUNDA';
-export type InventoryCategory = 'BAHAN_BAKU' | 'SPAREPART_WIP' | 'MESIN_ALAT' | 'APD';
 export type InventoryStatus = 'TERSEDIA' | 'MENIPIS' | 'DIPAKAI' | 'MAINTENANCE';
+export type InventoryMovementType = 'MASUK' | 'KELUAR';
 export type InvoiceStatus = 'DRAFT' | 'TERKIRIM' | 'LUNAS' | 'JATUH_TEMPO';
 export type DocumentCategory = 'SERTIFIKAT_ISO' | 'SBU' | 'KONTRAK' | 'LAINNYA';
 export type DocumentStatus = 'VALID' | 'PERLU_PERPANJANGAN' | 'EXPIRED';
@@ -115,13 +115,29 @@ export interface WorkOrder {
 export interface InventoryItem {
   id: string;
   name: string;
-  category: InventoryCategory;
+  category: string;
+  brand?: string | null;
   quantity: number | string;
   quantityReserved?: number | string;
   unit: string;
   location?: string | null;
   status: InventoryStatus;
   minThreshold?: number | string | null;
+}
+
+export interface InventoryMovement {
+  id: string;
+  inventoryItemId: string;
+  inventoryItem?: { id: string; name: string; unit: string };
+  type: InventoryMovementType;
+  quantity: number | string;
+  quantityBefore: number | string;
+  quantityAfter: number | string;
+  date: string;
+  personName: string;
+  pricePerUnit?: number | string | null;
+  totalCost?: number | string | null;
+  notes?: string | null;
 }
 
 export interface Invoice {
