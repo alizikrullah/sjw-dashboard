@@ -20,7 +20,8 @@ async function main() {
 
   // ---------- Bersihin data demo lama biar seed ini bisa dijalanin ulang (idempotent) ----------
   // Urutan hapus ngikutin foreign key (anak dulu baru induk).
-  await prisma.materialUsage.deleteMany({});
+  await prisma.workOrderPart.deleteMany({});
+  await prisma.workOrderTask.deleteMany({});
   await prisma.workOrderAssignment.deleteMany({});
   await prisma.invoice.deleteMany({});
   await prisma.companyDocument.deleteMany({});
@@ -251,7 +252,7 @@ async function main() {
     data: { name: 'Plat Besi SS400 10mm', category: 'BAHAN_BAKU', quantity: 150, unit: 'lembar', location: 'Gudang Workshop', status: 'TERSEDIA', minThreshold: 20 },
   });
   const besiAs = await prisma.inventoryItem.create({
-    data: { name: 'Besi As Bubut ST60', category: 'BAHAN_BAKU', quantity: 8, unit: 'batang', location: 'Gudang Workshop', status: 'MENIPIS', minThreshold: 10 },
+    data: { name: 'Besi As Bubut ST60', category: 'BAHAN_BAKU', quantity: 8, quantityReserved: 12, unit: 'batang', location: 'Gudang Workshop', status: 'MENIPIS', minThreshold: 10 },
   });
   await prisma.inventoryItem.create({
     data: { name: 'Elektroda Las SMAW RB26', category: 'BAHAN_BAKU', quantity: 40, unit: 'kg', location: 'Gudang Workshop', status: 'TERSEDIA', minThreshold: 15 },
@@ -260,7 +261,7 @@ async function main() {
     data: { name: 'Sparepart Yakigata Mold (WIP)', category: 'SPAREPART_WIP', quantity: 3, unit: 'unit', location: 'Workshop - Line Fabrikasi', status: 'DIPAKAI' },
   });
   const gearboxWip = await prisma.inventoryItem.create({
-    data: { name: 'Gearbox Custom (WIP)', category: 'SPAREPART_WIP', quantity: 1, unit: 'unit', location: 'Workshop - Line Fabrikasi', status: 'DIPAKAI' },
+    data: { name: 'Gearbox Custom (WIP)', category: 'SPAREPART_WIP', quantity: 1, quantityReserved: 1, unit: 'unit', location: 'Workshop - Line Fabrikasi', status: 'DIPAKAI' },
   });
   await prisma.inventoryItem.create({
     data: { name: 'Mesin Bubut Konvensional', category: 'MESIN_ALAT', quantity: 2, unit: 'unit', location: 'Workshop', status: 'TERSEDIA' },
@@ -271,19 +272,44 @@ async function main() {
   await prisma.inventoryItem.create({
     data: { name: 'Mesin Las SMAW + Genset', category: 'MESIN_ALAT', quantity: 4, unit: 'unit', location: 'Workshop / Site', status: 'DIPAKAI' },
   });
-  await prisma.inventoryItem.create({
-    data: { name: 'Helm Safety & APD Set', category: 'APD', quantity: 25, unit: 'set', location: 'Gudang APD', status: 'TERSEDIA', minThreshold: 10 },
+  const helmSafety = await prisma.inventoryItem.create({
+    data: { name: 'Helm Safety & APD Set', category: 'APD', quantity: 25, quantityReserved: 5, unit: 'set', location: 'Gudang APD', status: 'TERSEDIA', minThreshold: 10 },
   });
   await prisma.inventoryItem.create({
     data: { name: 'Safety Harness', category: 'APD', quantity: 6, unit: 'unit', location: 'Gudang APD', status: 'TERSEDIA', minThreshold: 5 },
   });
 
-  await prisma.materialUsage.createMany({
+  // ---------- List part per WO (reserved vs consumed) ----------
+  // wo1 & wo3 (udah berjalan/selesai) -> part udah consumed, stock fisik di atas
+  // udah net dari pemakaian ini (bukan dikurangi lagi di sini).
+  await prisma.workOrderPart.createMany({
     data: [
-      { workOrderId: wo1.id, inventoryItemId: platBesi.id, quantityUsed: 30 },
-      { workOrderId: wo1.id, inventoryItemId: yakigataMold.id, quantityUsed: 1 },
-      { workOrderId: wo5.id, inventoryItemId: besiAs.id, quantityUsed: 4 },
-      { workOrderId: wo5.id, inventoryItemId: gearboxWip.id, quantityUsed: 1 },
+      { workOrderId: wo1.id, inventoryItemId: platBesi.id, quantityNeeded: 30, unit: 'lembar', consumed: true },
+      { workOrderId: wo1.id, inventoryItemId: yakigataMold.id, quantityNeeded: 1, unit: 'unit', consumed: true },
+      // wo5 tertunda nunggu material impor -> reserved, belum consumed. besiAs
+      // butuh 12 tapi stock cuma 8 (shortfall 4, bakal muncul di list belanja).
+      { workOrderId: wo5.id, inventoryItemId: besiAs.id, quantityNeeded: 12, unit: 'batang', consumed: false },
+      { workOrderId: wo5.id, inventoryItemId: gearboxWip.id, quantityNeeded: 1, unit: 'unit', consumed: false },
+      // wo6 belum mulai -> reserved stock cukup (no shortfall) + 1 part custom
+      // yang belum ada di katalog inventaris (ikut muncul di list belanja).
+      { workOrderId: wo6.id, inventoryItemId: helmSafety.id, quantityNeeded: 5, unit: 'set', consumed: false },
+      { workOrderId: wo6.id, customName: 'Filter Oli Kompresor (belum ada di katalog)', quantityNeeded: 2, unit: 'pcs', consumed: false },
+    ],
+  });
+
+  // ---------- List pekerjaan (task checklist) per WO ----------
+  await prisma.workOrderTask.createMany({
+    data: [
+      { workOrderId: wo1.id, description: 'Fabrikasi rangka dudukan', done: true, sortOrder: 0 },
+      { workOrderId: wo1.id, description: 'Las & finishing permukaan', done: true, sortOrder: 1 },
+      { workOrderId: wo1.id, description: 'Pasang sparepart Yakigata mold', done: false, sortOrder: 2 },
+      { workOrderId: wo1.id, description: 'QC & serah terima ke client', done: false, sortOrder: 3 },
+      { workOrderId: wo2.id, description: 'Pembersihan ruang bakar furnace', done: true, sortOrder: 0 },
+      { workOrderId: wo2.id, description: 'Cek & kalibrasi sensor suhu', done: true, sortOrder: 1 },
+      { workOrderId: wo2.id, description: 'Laporan hasil PM ke client', done: true, sortOrder: 2 },
+      { workOrderId: wo6.id, description: 'Cek tekanan oli kompresor', done: false, sortOrder: 0 },
+      { workOrderId: wo6.id, description: 'Ganti filter udara', done: false, sortOrder: 1 },
+      { workOrderId: wo6.id, description: 'Cek kebocoran selang & fitting', done: false, sortOrder: 2 },
     ],
   });
 

@@ -5,6 +5,7 @@ import { asyncHandler } from '../lib/asyncHandler';
 import { requireAuth } from '../middleware/auth';
 import { requirePermission } from '../middleware/permission';
 import { ApiError } from '../middleware/errorHandler';
+import { buildWorkOrderDocx, buildWorkOrderPdf } from '../lib/workOrderDocument';
 
 const router = Router();
 
@@ -24,6 +25,9 @@ const workOrderSchema = z.object({
   contractValue: z.number().optional().nullable(),
   picName: z.string().optional().nullable(),
 });
+
+// Status yang nandain pekerjaan beneran mulai dikerjain -> titik konsumsi stock part.
+const EXECUTION_STATUSES = new Set(['BERJALAN', 'SELESAI']);
 
 router.get(
   '/',
@@ -57,7 +61,8 @@ router.get(
       include: {
         client: true,
         assignments: { include: { employee: true } },
-        materialUsages: { include: { inventoryItem: true } },
+        tasks: { orderBy: { sortOrder: 'asc' } },
+        parts: { include: { inventoryItem: true }, orderBy: { createdAt: 'asc' } },
         invoices: true,
       },
     });
@@ -83,7 +88,39 @@ router.patch(
   requirePermission('PEKERJAAN', 'FULL'),
   asyncHandler(async (req, res) => {
     const body = workOrderSchema.partial().parse(req.body);
-    const workOrder = await prisma.workOrder.update({ where: { id: req.params.id }, data: body });
+    const existing = await prisma.workOrder.findUnique({ where: { id: req.params.id } });
+    if (!existing) throw new ApiError(404, 'Work order tidak ditemukan');
+
+    const enteringExecution = !!body.status && EXECUTION_STATUSES.has(body.status) && !EXECUTION_STATUSES.has(existing.status);
+
+    const workOrder = await prisma.$transaction(async (tx) => {
+      const updated = await tx.workOrder.update({ where: { id: req.params.id }, data: body });
+
+      // Begitu WO pertama kali masuk status eksekusi (Berjalan/Selesai), part yang
+      // masih reserved (belum consumed) dikonsumsi beneran: stock fisik berkurang,
+      // reserved dilepas bareng -- sekali jalan per WO, idempotent lewat flag consumed.
+      if (enteringExecution) {
+        const pendingParts = await tx.workOrderPart.findMany({
+          where: { workOrderId: req.params.id, consumed: false, inventoryItemId: { not: null } },
+        });
+        for (const part of pendingParts) {
+          await tx.inventoryItem.update({
+            where: { id: part.inventoryItemId! },
+            data: {
+              quantity: { decrement: part.quantityNeeded },
+              quantityReserved: { decrement: part.quantityNeeded },
+            },
+          });
+        }
+        await tx.workOrderPart.updateMany({
+          where: { workOrderId: req.params.id, consumed: false },
+          data: { consumed: true },
+        });
+      }
+
+      return updated;
+    });
+
     res.json({ data: workOrder });
   }),
 );
@@ -93,8 +130,153 @@ router.delete(
   requireAuth,
   requirePermission('PEKERJAAN', 'FULL'),
   asyncHandler(async (req, res) => {
-    await prisma.workOrder.delete({ where: { id: req.params.id } });
+    await prisma.$transaction(async (tx) => {
+      // Lepas reservasi stock part yang belum sempet consumed sebelum WO-nya dihapus,
+      // biar stock available balik normal (bukan cuma kehapus diem-diem).
+      const pendingParts = await tx.workOrderPart.findMany({
+        where: { workOrderId: req.params.id, consumed: false, inventoryItemId: { not: null } },
+      });
+      for (const part of pendingParts) {
+        await tx.inventoryItem.update({
+          where: { id: part.inventoryItemId! },
+          data: { quantityReserved: { decrement: part.quantityNeeded } },
+        });
+      }
+      await tx.workOrder.delete({ where: { id: req.params.id } });
+    });
     res.status(204).send();
+  }),
+);
+
+// ---------- List pekerjaan (task checklist) dalam satu WO ----------
+
+const taskSchema = z.object({
+  description: z.string().min(1),
+  done: z.boolean().optional(),
+  sortOrder: z.number().optional(),
+});
+
+router.post(
+  '/:id/tasks',
+  requireAuth,
+  requirePermission('PEKERJAAN', 'FULL'),
+  asyncHandler(async (req, res) => {
+    const body = taskSchema.parse(req.body);
+    const task = await prisma.workOrderTask.create({ data: { workOrderId: req.params.id, ...body } });
+    res.status(201).json({ data: task });
+  }),
+);
+
+router.patch(
+  '/:id/tasks/:taskId',
+  requireAuth,
+  requirePermission('PEKERJAAN', 'FULL'),
+  asyncHandler(async (req, res) => {
+    const body = taskSchema.partial().parse(req.body);
+    const task = await prisma.workOrderTask.update({ where: { id: req.params.taskId }, data: body });
+    res.json({ data: task });
+  }),
+);
+
+router.delete(
+  '/:id/tasks/:taskId',
+  requireAuth,
+  requirePermission('PEKERJAAN', 'FULL'),
+  asyncHandler(async (req, res) => {
+    await prisma.workOrderTask.delete({ where: { id: req.params.taskId } });
+    res.status(204).send();
+  }),
+);
+
+// ---------- List part dibutuhkan dalam satu WO ----------
+
+const partSchema = z.object({
+  inventoryItemId: z.string().optional().nullable(),
+  customName: z.string().optional().nullable(),
+  unit: z.string().optional().nullable(),
+  quantityNeeded: z.number().positive(),
+}).refine((v) => v.inventoryItemId || v.customName, {
+  message: 'Pilih item inventaris atau isi nama part manual',
+});
+
+router.post(
+  '/:id/parts',
+  requireAuth,
+  requirePermission('PEKERJAAN', 'FULL'),
+  asyncHandler(async (req, res) => {
+    const body = partSchema.parse(req.body);
+    const part = await prisma.$transaction(async (tx) => {
+      const created = await tx.workOrderPart.create({ data: { workOrderId: req.params.id, ...body } });
+      // Part link ke inventaris nyata -> reserve stock-nya (ngurangin available,
+      // tapi stock fisik/quantity belum berubah sampe WO beneran dikerjain).
+      if (body.inventoryItemId) {
+        await tx.inventoryItem.update({
+          where: { id: body.inventoryItemId },
+          data: { quantityReserved: { increment: body.quantityNeeded } },
+        });
+      }
+      return created;
+    });
+    res.status(201).json({ data: part });
+  }),
+);
+
+router.delete(
+  '/:id/parts/:partId',
+  requireAuth,
+  requirePermission('PEKERJAAN', 'FULL'),
+  asyncHandler(async (req, res) => {
+    await prisma.$transaction(async (tx) => {
+      const part = await tx.workOrderPart.findUnique({ where: { id: req.params.partId } });
+      if (!part) throw new ApiError(404, 'Part tidak ditemukan');
+      // Baru lepas reservasi kalau belum consumed -- yang udah consumed artinya
+      // stock fisik udah beneran kepake, dihapus dari list ga bikin stock balik.
+      if (!part.consumed && part.inventoryItemId) {
+        await tx.inventoryItem.update({
+          where: { id: part.inventoryItemId },
+          data: { quantityReserved: { decrement: part.quantityNeeded } },
+        });
+      }
+      await tx.workOrderPart.delete({ where: { id: req.params.partId } });
+    });
+    res.status(204).send();
+  }),
+);
+
+// ---------- Export "Surat Work Order" ----------
+
+async function fetchFullWorkOrder(id: string) {
+  const wo = await prisma.workOrder.findUnique({
+    where: { id },
+    include: { client: true, tasks: { orderBy: { sortOrder: 'asc' } }, parts: { include: { inventoryItem: true } } },
+  });
+  if (!wo) throw new ApiError(404, 'Work order tidak ditemukan');
+  return wo;
+}
+
+router.get(
+  '/:id/export/docx',
+  requireAuth,
+  requirePermission('PEKERJAAN', 'VIEW'),
+  asyncHandler(async (req, res) => {
+    const wo = await fetchFullWorkOrder(req.params.id);
+    const buffer = await buildWorkOrderDocx(wo);
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+    res.setHeader('Content-Disposition', `attachment; filename="SuratWO-${wo.code}.docx"`);
+    res.send(buffer);
+  }),
+);
+
+router.get(
+  '/:id/export/pdf',
+  requireAuth,
+  requirePermission('PEKERJAAN', 'VIEW'),
+  asyncHandler(async (req, res) => {
+    const wo = await fetchFullWorkOrder(req.params.id);
+    const buffer = await buildWorkOrderPdf(wo);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="SuratWO-${wo.code}.pdf"`);
+    res.send(buffer);
   }),
 );
 

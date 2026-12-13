@@ -4,6 +4,7 @@ import LoginPage from '@/pages/Login';
 import DashboardLayout from '@/pages/DashboardLayout';
 import DashboardPage from '@/pages/Dashboard';
 import PekerjaanPage from '@/pages/Pekerjaan';
+import WorkOrderDetailPage from '@/pages/WorkOrderDetail';
 import KeuanganPage from '@/pages/Keuangan';
 import SdmPage from '@/pages/Sdm';
 import InventarisPage from '@/pages/Inventaris';
@@ -19,6 +20,7 @@ function App() {
         <Route element={<DashboardLayout />}>
           <Route path="/" element={<DashboardPage />} />
           <Route path="/pekerjaan" element={<PekerjaanPage />} />
+          <Route path="/pekerjaan/:id" element={<WorkOrderDetailPage />} />
           <Route path="/keuangan" element={<KeuanganPage />} />
           <Route path="/sdm" element={<SdmPage />} />
           <Route path="/inventaris" element={<InventarisPage />} />

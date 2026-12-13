@@ -58,6 +58,25 @@ export interface Employee {
   assignments?: { workOrder: { id: string; code: string; title: string } }[];
 }
 
+export interface WorkOrderTask {
+  id: string;
+  workOrderId: string;
+  description: string;
+  done: boolean;
+  sortOrder: number;
+}
+
+export interface WorkOrderPart {
+  id: string;
+  workOrderId: string;
+  inventoryItemId?: string | null;
+  inventoryItem?: InventoryItem | null;
+  customName?: string | null;
+  unit?: string | null;
+  quantityNeeded: number | string;
+  consumed: boolean;
+}
+
 export interface WorkOrder {
   id: string;
   code: string;
@@ -76,6 +95,8 @@ export interface WorkOrder {
   contractValue?: number | string | null;
   picName?: string | null;
   assignments?: { employee: { id: string; name: string; position: string } }[];
+  tasks?: WorkOrderTask[];
+  parts?: WorkOrderPart[];
 }
 
 export interface InventoryItem {
@@ -83,6 +104,7 @@ export interface InventoryItem {
   name: string;
   category: InventoryCategory;
   quantity: number | string;
+  quantityReserved?: number | string;
   unit: string;
   location?: string | null;
   status: InventoryStatus;

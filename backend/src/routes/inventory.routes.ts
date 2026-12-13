@@ -35,6 +35,44 @@ router.get(
   }),
 );
 
+// Item yang reserved-nya ngelebihin stock fisik (kurang buat semua WO yang
+// butuh) + part freeform yang belum ada di katalog inventaris sama sekali.
+// Diletakin SEBELUM /:id biar ga ketangkep jadi param id.
+router.get(
+  '/shopping-list',
+  requireAuth,
+  requirePermission('INVENTARIS', 'VIEW'),
+  asyncHandler(async (_req, res) => {
+    const items = await prisma.inventoryItem.findMany({
+      where: { workOrderParts: { some: {} } },
+    });
+    const shortfallItems = items
+      .filter((i) => Number(i.quantityReserved) > Number(i.quantity))
+      .map((i) => ({
+        type: 'katalog' as const,
+        inventoryItemId: i.id,
+        name: i.name,
+        unit: i.unit,
+        shortfall: Number(i.quantityReserved) - Number(i.quantity),
+      }));
+
+    const customParts = await prisma.workOrderPart.findMany({
+      where: { inventoryItemId: null, consumed: false },
+      include: { workOrder: { select: { id: true, code: true, title: true } } },
+    });
+    const customItems = customParts.map((p) => ({
+      type: 'baru' as const,
+      workOrderPartId: p.id,
+      name: p.customName ?? '(tanpa nama)',
+      unit: p.unit,
+      shortfall: Number(p.quantityNeeded),
+      workOrder: p.workOrder,
+    }));
+
+    res.json({ data: [...shortfallItems, ...customItems] });
+  }),
+);
+
 router.get(
   '/:id',
   requireAuth,
@@ -42,7 +80,7 @@ router.get(
   asyncHandler(async (req, res) => {
     const item = await prisma.inventoryItem.findUnique({
       where: { id: req.params.id },
-      include: { usages: { include: { workOrder: { select: { id: true, code: true, title: true } } } } },
+      include: { workOrderParts: { include: { workOrder: { select: { id: true, code: true, title: true } } } } },
     });
     if (!item) throw new ApiError(404, 'Item inventaris tidak ditemukan');
     res.json({ data: item });

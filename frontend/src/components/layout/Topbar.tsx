@@ -3,7 +3,7 @@ import { LogOut, Menu } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 
 const TITLES: Record<string, string> = {
-  '/pekerjaan': 'Pekerjaan / Work Order',
+  '/pekerjaan': 'Work Order',
   '/keuangan': 'Keuangan',
   '/sdm': 'SDM & Tenaga Kerja',
   '/inventaris': 'Inventaris',

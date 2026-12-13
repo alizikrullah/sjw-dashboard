@@ -19,7 +19,7 @@ import type { ModuleKey } from '@/lib/types';
 
 const NAV_ITEMS: { to: string; label: string; icon: typeof LayoutDashboard; module?: ModuleKey }[] = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard },
-  { to: '/pekerjaan', label: 'Pekerjaan', icon: ClipboardList, module: 'PEKERJAAN' },
+  { to: '/pekerjaan', label: 'Work Order', icon: ClipboardList, module: 'PEKERJAAN' },
   { to: '/keuangan', label: 'Keuangan', icon: Wallet, module: 'KEUANGAN' },
   { to: '/sdm', label: 'SDM', icon: Users, module: 'SDM' },
   { to: '/inventaris', label: 'Inventaris', icon: Boxes, module: 'INVENTARIS' },

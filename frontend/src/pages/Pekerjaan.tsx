@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Plus, Pencil, Trash2 } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Plus, FileSearch, Trash2 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useCrud } from '@/hooks/useCrud';
@@ -63,40 +64,24 @@ const EMPTY_FORM: FormState = {
   picName: '',
 };
 
-function toForm(wo: WorkOrder): FormState {
-  return {
-    code: wo.code,
-    title: wo.title,
-    type: wo.type,
-    clientId: wo.clientId,
-    location: wo.location,
-    siteDetail: wo.siteDetail ?? '',
-    description: wo.description ?? '',
-    startDate: wo.startDate?.slice(0, 10) ?? '',
-    targetDate: wo.targetDate?.slice(0, 10) ?? '',
-    progressPct: wo.progressPct,
-    status: wo.status,
-    contractValue: wo.contractValue != null ? String(wo.contractValue) : '',
-    picName: wo.picName ?? '',
-  };
-}
-
+// Catatan: edit WO sekarang dilakuin dari halaman Rincian (/pekerjaan/:id),
+// bukan dari modal di list ini -- modal di sini cuma buat bikin WO baru.
 export default function PekerjaanPage() {
   const { can } = useAuth();
   const canEdit = can('PEKERJAAN', 'FULL');
-  const { items: workOrders, loading, create, update, remove } = useCrud<WorkOrder>('/api/work-orders');
+  const { items: workOrders, loading, create, remove } = useCrud<WorkOrder>('/api/work-orders');
   const [clients, setClients] = useState<ClientCompany[]>([]);
   const [statusFilter, setStatusFilter] = useState<string>('');
   const [typeFilter, setTypeFilter] = useState<string>('');
   const [search, setSearch] = useState('');
 
   const [formOpen, setFormOpen] = useState(false);
-  const [editing, setEditing] = useState<WorkOrder | null>(null);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<WorkOrder | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   useEffect(() => {
     if (canEdit) api.get<ClientCompany[]>('/api/clients').then(setClients).catch(() => {});
@@ -120,15 +105,7 @@ export default function PekerjaanPage() {
   }, [workOrders]);
 
   function openCreate() {
-    setEditing(null);
     setForm(EMPTY_FORM);
-    setFormError(null);
-    setFormOpen(true);
-  }
-
-  function openEdit(wo: WorkOrder) {
-    setEditing(wo);
-    setForm(toForm(wo));
     setFormError(null);
     setFormOpen(true);
   }
@@ -147,11 +124,10 @@ export default function PekerjaanPage() {
         picName: form.picName || null,
         progressPct: Number(form.progressPct),
       };
-      if (editing) await update(editing.id, body);
-      else await create(body);
+      await create(body);
       setFormOpen(false);
     } catch (err) {
-      setFormError(err instanceof ApiClientError ? err.message : 'Gagal menyimpan pekerjaan');
+      setFormError(err instanceof ApiClientError ? err.message : 'Gagal menyimpan work order');
     } finally {
       setSaving(false);
     }
@@ -160,12 +136,12 @@ export default function PekerjaanPage() {
   async function handleDelete() {
     if (!deleteTarget) return;
     setDeleting(true);
+    setDeleteError(null);
     try {
       await remove(deleteTarget.id);
       setDeleteTarget(null);
     } catch (err) {
-      setFormError(err instanceof ApiClientError ? err.message : 'Gagal menghapus pekerjaan');
-      setDeleteTarget(null);
+      setDeleteError(err instanceof ApiClientError ? err.message : 'Gagal menghapus work order');
     } finally {
       setDeleting(false);
     }
@@ -225,11 +201,11 @@ export default function PekerjaanPage() {
               </option>
             ))}
           </select>
-          <span className="flex items-center text-xs text-slate-400">{filtered.length} pekerjaan</span>
+          <span className="flex items-center text-xs text-slate-400">{filtered.length} Work Order</span>
         </div>
         {canEdit && (
           <Button onClick={openCreate} className="sm:ml-auto">
-            <Plus size={16} /> Tambah Pekerjaan
+            <Plus size={16} /> Tambah Work Order
           </Button>
         )}
       </div>
@@ -240,7 +216,7 @@ export default function PekerjaanPage() {
             <thead>
               <tr className="border-b border-slate-100 text-left text-xs text-slate-500">
                 <th className="px-5 py-3 font-medium">Kode</th>
-                <th className="px-5 py-3 font-medium">Pekerjaan</th>
+                <th className="px-5 py-3 font-medium">Judul</th>
                 <th className="px-5 py-3 font-medium">Client</th>
                 <th className="px-5 py-3 font-medium">Tipe</th>
                 <th className="px-5 py-3 font-medium">Lokasi</th>
@@ -248,7 +224,7 @@ export default function PekerjaanPage() {
                 <th className="px-5 py-3 font-medium">Progress</th>
                 <th className="px-5 py-3 font-medium">Status</th>
                 <th className="px-5 py-3 font-medium">Nilai Kontrak</th>
-                {canEdit && <th className="px-5 py-3 font-medium"></th>}
+                <th className="px-5 py-3 font-medium"></th>
               </tr>
             </thead>
             <tbody>
@@ -262,7 +238,7 @@ export default function PekerjaanPage() {
               {!loading && filtered.length === 0 && (
                 <tr>
                   <td colSpan={10} className="px-5 py-6 text-center text-slate-400">
-                    Tidak ada pekerjaan yang cocok.
+                    Tidak ada Work Order yang cocok.
                   </td>
                 </tr>
               )}
@@ -288,18 +264,22 @@ export default function PekerjaanPage() {
                     <StatusBadge status={wo.status} />
                   </td>
                   <td className="px-5 py-3 font-mono text-slate-600">{formatCurrency(wo.contractValue)}</td>
-                  {canEdit && (
-                    <td className="whitespace-nowrap px-5 py-3">
-                      <div className="flex justify-end gap-1">
-                        <button onClick={() => openEdit(wo)} className="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-blue-600" title="Edit">
-                          <Pencil size={14} />
-                        </button>
+                  <td className="whitespace-nowrap px-5 py-3">
+                    <div className="flex justify-end gap-1">
+                      <Link
+                        to={`/pekerjaan/${wo.id}`}
+                        className="flex items-center gap-1 rounded-md px-2 py-1.5 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-blue-600"
+                        title="Lihat Rincian"
+                      >
+                        <FileSearch size={14} /> Rincian
+                      </Link>
+                      {canEdit && (
                         <button onClick={() => setDeleteTarget(wo)} className="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-rose-600" title="Hapus">
                           <Trash2 size={14} />
                         </button>
-                      </div>
-                    </td>
-                  )}
+                      )}
+                    </div>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -310,7 +290,7 @@ export default function PekerjaanPage() {
       <Modal
         open={formOpen}
         onClose={() => setFormOpen(false)}
-        title={editing ? 'Edit Pekerjaan' : 'Tambah Pekerjaan'}
+        title="Tambah Work Order"
         width="lg"
         footer={
           <>
@@ -326,7 +306,7 @@ export default function PekerjaanPage() {
         <form onSubmit={handleSubmit} className="space-y-3">
           {formError && <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-600">{formError}</p>}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <TextField label="Kode Pekerjaan" required value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} />
+            <TextField label="Kode Work Order" required value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} />
             <SelectField label="Client" required value={form.clientId} onChange={(e) => setForm({ ...form, clientId: e.target.value })}>
               <option value="">Pilih client...</option>
               {clients.map((c) => (
@@ -370,11 +350,11 @@ export default function PekerjaanPage() {
 
       <ConfirmDialog
         open={!!deleteTarget}
-        title="Hapus Pekerjaan"
-        message={`Yakin hapus pekerjaan "${deleteTarget?.code} - ${deleteTarget?.title}"? Invoice terkait bisa gagal kalau masih terhubung.`}
+        title="Hapus Work Order"
+        message={`Yakin hapus work order "${deleteTarget?.code} - ${deleteTarget?.title}"? Part yang masih reserved bakal dilepas balik ke stock, dan invoice terkait bisa gagal kalau masih terhubung.${deleteError ? `\n\n${deleteError}` : ''}`}
         loading={deleting}
         onConfirm={handleDelete}
-        onCancel={() => setDeleteTarget(null)}
+        onCancel={() => { setDeleteTarget(null); setDeleteError(null); }}
       />
     </div>
   );
