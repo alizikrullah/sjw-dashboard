@@ -91,6 +91,10 @@ async function main() {
       data: { name: u.name, email: u.email, passwordHash, roleId: roleByKey[u.roleKey].id },
     });
   }
+  // Ridwan (Admin) yang ngurus pembuatan WO sehari-hari -- dipake sbg "dibuat oleh"
+  // buat semua WO demo di bawah (user beneran bikin WO baru lewat form, otomatis
+  // ke-assign ke diri sendiri; ini cuma buat data seed/demo yang udah ada).
+  const ridwan = await prisma.user.findUniqueOrThrow({ where: { email: 'ridwan@sjw.com' } });
 
   // ---------- Clients ----------
   // Cuma 1 client real buat demo ini: PT Asahimas Flat Glass Tbk (satu-satunya client yang
@@ -150,6 +154,7 @@ async function main() {
       status: 'BERJALAN',
       contractValue: 85000000,
       picName: 'Hendra Gunawan',
+      createdById: ridwan.id,
     },
   });
   const wo2 = await prisma.workOrder.create({
@@ -167,6 +172,7 @@ async function main() {
       status: 'BERJALAN',
       contractValue: 25000000,
       picName: 'Joko Prasetyo',
+      createdById: ridwan.id,
     },
   });
   const wo3 = await prisma.workOrder.create({
@@ -183,6 +189,7 @@ async function main() {
       status: 'SELESAI',
       contractValue: 45000000,
       picName: 'Budi Santoso',
+      createdById: ridwan.id,
     },
   });
   const wo4 = await prisma.workOrder.create({
@@ -199,6 +206,7 @@ async function main() {
       status: 'BERJALAN',
       contractValue: 18000000,
       picName: 'Rudi Hartono',
+      createdById: ridwan.id,
     },
   });
   const wo5 = await prisma.workOrder.create({
@@ -215,6 +223,7 @@ async function main() {
       status: 'TERTUNDA',
       contractValue: 32000000,
       picName: 'Agus Wijaya',
+      createdById: ridwan.id,
     },
   });
   const wo6 = await prisma.workOrder.create({
@@ -230,6 +239,7 @@ async function main() {
       status: 'BELUM_MULAI',
       contractValue: 12000000,
       picName: 'Joko Prasetyo',
+      createdById: ridwan.id,
     },
   });
 

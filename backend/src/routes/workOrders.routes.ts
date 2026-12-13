@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma';
 import { asyncHandler } from '../lib/asyncHandler';
-import { requireAuth } from '../middleware/auth';
+import { requireAuth, type AuthRequest } from '../middleware/auth';
 import { requirePermission } from '../middleware/permission';
 import { ApiError } from '../middleware/errorHandler';
 import { buildWorkOrderDocx, buildWorkOrderPdf } from '../lib/workOrderDocument';
@@ -64,6 +64,7 @@ router.get(
         tasks: { orderBy: { sortOrder: 'asc' } },
         parts: { include: { inventoryItem: true }, orderBy: { createdAt: 'asc' } },
         invoices: true,
+        createdBy: { select: { id: true, name: true } },
       },
     });
     if (!workOrder) throw new ApiError(404, 'Work order tidak ditemukan');
@@ -75,9 +76,9 @@ router.post(
   '/',
   requireAuth,
   requirePermission('PEKERJAAN', 'FULL'),
-  asyncHandler(async (req, res) => {
+  asyncHandler(async (req: AuthRequest, res) => {
     const body = workOrderSchema.parse(req.body);
-    const workOrder = await prisma.workOrder.create({ data: body });
+    const workOrder = await prisma.workOrder.create({ data: { ...body, createdById: req.user!.sub } });
     res.status(201).json({ data: workOrder });
   }),
 );
@@ -248,10 +249,19 @@ router.delete(
 async function fetchFullWorkOrder(id: string) {
   const wo = await prisma.workOrder.findUnique({
     where: { id },
-    include: { client: true, tasks: { orderBy: { sortOrder: 'asc' } }, parts: { include: { inventoryItem: true } } },
+    include: {
+      client: true,
+      tasks: { orderBy: { sortOrder: 'asc' } },
+      parts: { include: { inventoryItem: true } },
+      createdBy: { select: { id: true, name: true } },
+    },
   });
   if (!wo) throw new ApiError(404, 'Work order tidak ditemukan');
-  return wo;
+  // "Disetujui oleh" = approval internal SJW, dipegang Owner -- ambil namanya
+  // dinamis dari data role (bukan hardcode string), biar ikut update kalau
+  // suatu saat nama/akun Owner-nya ganti.
+  const owner = await prisma.user.findFirst({ where: { role: { key: 'OWNER' } }, select: { name: true } });
+  return { wo, approverName: owner?.name ?? null };
 }
 
 router.get(
@@ -259,8 +269,8 @@ router.get(
   requireAuth,
   requirePermission('PEKERJAAN', 'VIEW'),
   asyncHandler(async (req, res) => {
-    const wo = await fetchFullWorkOrder(req.params.id);
-    const buffer = await buildWorkOrderDocx(wo);
+    const { wo, approverName } = await fetchFullWorkOrder(req.params.id);
+    const buffer = await buildWorkOrderDocx(wo, approverName);
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
     res.setHeader('Content-Disposition', `attachment; filename="SuratWO-${wo.code}.docx"`);
     res.send(buffer);
@@ -272,8 +282,8 @@ router.get(
   requireAuth,
   requirePermission('PEKERJAAN', 'VIEW'),
   asyncHandler(async (req, res) => {
-    const wo = await fetchFullWorkOrder(req.params.id);
-    const buffer = await buildWorkOrderPdf(wo);
+    const { wo, approverName } = await fetchFullWorkOrder(req.params.id);
+    const buffer = await buildWorkOrderPdf(wo, approverName);
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename="SuratWO-${wo.code}.pdf"`);
     res.send(buffer);

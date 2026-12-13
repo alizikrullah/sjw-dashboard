@@ -3,11 +3,21 @@ import PDFDocument from 'pdfkit';
 import type { Prisma } from '@prisma/client';
 
 type WorkOrderFull = Prisma.WorkOrderGetPayload<{
-  include: { client: true; tasks: true; parts: { include: { inventoryItem: true } } };
+  include: { client: true; tasks: true; parts: { include: { inventoryItem: true } }; createdBy: { select: { id: true; name: true } } };
 }>;
 
 const COMPANY_NAME = 'PT Sumber Jayatama Wiguna';
 const COMPANY_ADDR = 'Karawang, Jawa Barat';
+const BLANK_SIGNATURE = '........................';
+
+// Standar surat resmi Indonesia (riset: 1-1.5 spasi, bukan rapat/single-tanpa-leading).
+// docx: spacing.line 240=1 spasi, jadi 336 ~ 1.4 spasi. spacing.after dalam twip (1pt=20twip).
+const BODY_SPACING = { line: 336, after: 100 };
+const SECTION_GAP_BEFORE = { before: 280, after: 120 };
+// PDF (pdfkit): ga ada "line spacing" global, jadi tiap baris di-moveDown manual
+// senilai 0.5x tinggi baris biar kerasa 1.4-1.5 spasi (bukan 0 kayak sebelumnya).
+const PDF_ROW_GAP = 0.5;
+const PDF_SECTION_GAP = 1.2;
 
 function fmtDate(d: Date | null | undefined): string {
   if (!d) return '-';
@@ -26,31 +36,62 @@ function partName(p: WorkOrderFull['parts'][number]): string {
   return p.inventoryItem?.name ?? p.customName ?? '-';
 }
 
+// 3 pihak beda di kolom tanda tangan: dibuat (internal SJW, otomatis dari user
+// pembuat WO), disetujui (internal SJW, Owner -- approval sebelum WO jalan),
+// diterima (pihak client yang nerima/ack, bukan PIC internal SJW di `picName`).
+function signatureNames(wo: WorkOrderFull, approverName: string | null) {
+  return {
+    dibuat: wo.createdBy?.name ?? null,
+    disetujui: approverName,
+    diterima: wo.client.contactName ?? null,
+  };
+}
+
 // ---------- DOCX ----------
 
 function infoCell(label: string, value: string) {
   return new TableCell({
     width: { size: 50, type: WidthType.PERCENTAGE },
     borders: { top: { style: BorderStyle.NONE }, bottom: { style: BorderStyle.NONE }, left: { style: BorderStyle.NONE }, right: { style: BorderStyle.NONE } },
-    children: [new Paragraph({ children: [new TextRun({ text: `${label}: `, bold: true }), new TextRun(value)] })],
+    margins: { top: 60, bottom: 60, left: 0, right: 0 },
+    children: [new Paragraph({ spacing: BODY_SPACING, children: [new TextRun({ text: `${label}: `, bold: true }), new TextRun(value)] })],
   });
 }
 
-export async function buildWorkOrderDocx(wo: WorkOrderFull): Promise<Buffer> {
+function bodyPara(text: string) {
+  return new Paragraph({ spacing: BODY_SPACING, children: [new TextRun(text)] });
+}
+
+function sectionHeading(text: string) {
+  return new Paragraph({ heading: HeadingLevel.HEADING_2, spacing: SECTION_GAP_BEFORE, children: [new TextRun(text)] });
+}
+
+function signatureCell(role: string, name: string | null) {
+  return new TableCell({
+    borders: { top: { style: BorderStyle.NONE }, bottom: { style: BorderStyle.NONE }, left: { style: BorderStyle.NONE }, right: { style: BorderStyle.NONE } },
+    children: [
+      new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun(role)] }),
+      new Paragraph({ spacing: { before: 480 } }),
+      new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun(`( ${name ?? BLANK_SIGNATURE} )`)] }),
+    ],
+  });
+}
+
+export async function buildWorkOrderDocx(wo: WorkOrderFull, approverName: string | null): Promise<Buffer> {
+  const sig = signatureNames(wo, approverName);
   const doc = new Document({
     sections: [
       {
         children: [
           new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: COMPANY_NAME, bold: true, size: 32 })] }),
-          new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: COMPANY_ADDR, size: 20 })] }),
-          new Paragraph({ text: '' }),
+          new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 160 }, children: [new TextRun({ text: COMPANY_ADDR, size: 20 })] }),
           new Paragraph({
             alignment: AlignmentType.CENTER,
             heading: HeadingLevel.HEADING_1,
+            spacing: { after: 80 },
             children: [new TextRun({ text: 'SURAT PERINTAH KERJA (WORK ORDER)', bold: true })],
           }),
-          new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: wo.code, bold: true })] }),
-          new Paragraph({ text: '' }),
+          new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 240 }, children: [new TextRun({ text: wo.code, bold: true })] }),
 
           new Table({
             width: { size: 100, type: WidthType.PERCENTAGE },
@@ -58,21 +99,21 @@ export async function buildWorkOrderDocx(wo: WorkOrderFull): Promise<Buffer> {
               new TableRow({ children: [infoCell('Judul Pekerjaan', wo.title), infoCell('Client', wo.client.name)] }),
               new TableRow({ children: [infoCell('Tipe', typeLabel(wo.type)), infoCell('Lokasi', locationLabel(wo.location) + (wo.siteDetail ? ` - ${wo.siteDetail}` : ''))] }),
               new TableRow({ children: [infoCell('Tanggal Mulai', fmtDate(wo.startDate)), infoCell('Target Selesai', fmtDate(wo.targetDate))] }),
-              new TableRow({ children: [infoCell('PIC', wo.picName ?? '-'), infoCell('Diterbitkan', fmtDate(new Date()))] }),
+              new TableRow({ children: [infoCell('PIC SJW (Internal)', wo.picName ?? '-'), infoCell('PIC Client', wo.client.contactName ?? '-')] }),
+              new TableRow({ children: [infoCell('Diterbitkan', fmtDate(new Date())), infoCell('Dibuat oleh', sig.dibuat ?? '-')] }),
             ],
           }),
-          new Paragraph({ text: '' }),
 
-          ...(wo.description ? [new Paragraph({ children: [new TextRun({ text: 'Deskripsi: ', bold: true }), new TextRun(wo.description)] }), new Paragraph({ text: '' })] : []),
+          ...(wo.description ? [sectionHeading('Deskripsi'), bodyPara(wo.description)] : []),
 
-          new Paragraph({ heading: HeadingLevel.HEADING_2, children: [new TextRun('Rincian Pekerjaan')] }),
+          sectionHeading('Rincian Pekerjaan'),
           new Table({
             width: { size: 100, type: WidthType.PERCENTAGE },
             rows: [
               new TableRow({
                 children: [
-                  new TableCell({ width: { size: 10, type: WidthType.PERCENTAGE }, children: [new Paragraph({ children: [new TextRun({ text: 'No', bold: true })] })] }),
-                  new TableCell({ width: { size: 90, type: WidthType.PERCENTAGE }, children: [new Paragraph({ children: [new TextRun({ text: 'Uraian Pekerjaan', bold: true })] })] }),
+                  new TableCell({ width: { size: 10, type: WidthType.PERCENTAGE }, margins: { top: 60, bottom: 60, left: 60, right: 60 }, children: [new Paragraph({ children: [new TextRun({ text: 'No', bold: true })] })] }),
+                  new TableCell({ width: { size: 90, type: WidthType.PERCENTAGE }, margins: { top: 60, bottom: 60, left: 60, right: 60 }, children: [new Paragraph({ children: [new TextRun({ text: 'Uraian Pekerjaan', bold: true })] })] }),
                 ],
               }),
               ...(wo.tasks.length > 0
@@ -80,25 +121,24 @@ export async function buildWorkOrderDocx(wo: WorkOrderFull): Promise<Buffer> {
                     (t, i) =>
                       new TableRow({
                         children: [
-                          new TableCell({ children: [new Paragraph(String(i + 1))] }),
-                          new TableCell({ children: [new Paragraph(t.description)] }),
+                          new TableCell({ margins: { top: 60, bottom: 60, left: 60, right: 60 }, children: [new Paragraph({ spacing: BODY_SPACING, children: [new TextRun(String(i + 1))] })] }),
+                          new TableCell({ margins: { top: 60, bottom: 60, left: 60, right: 60 }, children: [new Paragraph({ spacing: BODY_SPACING, children: [new TextRun(t.description)] })] }),
                         ],
                       }),
                   )
-                : [new TableRow({ children: [new TableCell({ children: [new Paragraph('-')] }), new TableCell({ children: [new Paragraph('Belum ada rincian pekerjaan')] })] })]),
+                : [new TableRow({ children: [new TableCell({ margins: { top: 60, bottom: 60, left: 60, right: 60 }, children: [new Paragraph('-')] }), new TableCell({ margins: { top: 60, bottom: 60, left: 60, right: 60 }, children: [new Paragraph('Belum ada rincian pekerjaan')] })] })]),
             ],
           }),
-          new Paragraph({ text: '' }),
 
-          new Paragraph({ heading: HeadingLevel.HEADING_2, children: [new TextRun('Material / Part Dibutuhkan')] }),
+          sectionHeading('Material / Part Dibutuhkan'),
           new Table({
             width: { size: 100, type: WidthType.PERCENTAGE },
             rows: [
               new TableRow({
                 children: [
-                  new TableCell({ width: { size: 10, type: WidthType.PERCENTAGE }, children: [new Paragraph({ children: [new TextRun({ text: 'No', bold: true })] })] }),
-                  new TableCell({ width: { size: 60, type: WidthType.PERCENTAGE }, children: [new Paragraph({ children: [new TextRun({ text: 'Nama Part/Material', bold: true })] })] }),
-                  new TableCell({ width: { size: 30, type: WidthType.PERCENTAGE }, children: [new Paragraph({ children: [new TextRun({ text: 'Jumlah', bold: true })] })] }),
+                  new TableCell({ width: { size: 10, type: WidthType.PERCENTAGE }, margins: { top: 60, bottom: 60, left: 60, right: 60 }, children: [new Paragraph({ children: [new TextRun({ text: 'No', bold: true })] })] }),
+                  new TableCell({ width: { size: 60, type: WidthType.PERCENTAGE }, margins: { top: 60, bottom: 60, left: 60, right: 60 }, children: [new Paragraph({ children: [new TextRun({ text: 'Nama Part/Material', bold: true })] })] }),
+                  new TableCell({ width: { size: 30, type: WidthType.PERCENTAGE }, margins: { top: 60, bottom: 60, left: 60, right: 60 }, children: [new Paragraph({ children: [new TextRun({ text: 'Jumlah', bold: true })] })] }),
                 ],
               }),
               ...(wo.parts.length > 0
@@ -106,17 +146,17 @@ export async function buildWorkOrderDocx(wo: WorkOrderFull): Promise<Buffer> {
                     (p, i) =>
                       new TableRow({
                         children: [
-                          new TableCell({ children: [new Paragraph(String(i + 1))] }),
-                          new TableCell({ children: [new Paragraph(partName(p))] }),
-                          new TableCell({ children: [new Paragraph(`${p.quantityNeeded} ${p.unit ?? ''}`.trim())] }),
+                          new TableCell({ margins: { top: 60, bottom: 60, left: 60, right: 60 }, children: [new Paragraph({ spacing: BODY_SPACING, children: [new TextRun(String(i + 1))] })] }),
+                          new TableCell({ margins: { top: 60, bottom: 60, left: 60, right: 60 }, children: [new Paragraph({ spacing: BODY_SPACING, children: [new TextRun(partName(p))] })] }),
+                          new TableCell({ margins: { top: 60, bottom: 60, left: 60, right: 60 }, children: [new Paragraph({ spacing: BODY_SPACING, children: [new TextRun(`${p.quantityNeeded} ${p.unit ?? ''}`.trim())] })] }),
                         ],
                       }),
                   )
-                : [new TableRow({ children: [new TableCell({ children: [new Paragraph('-')] }), new TableCell({ children: [new Paragraph('Belum ada material')] }), new TableCell({ children: [new Paragraph('-')] })] })]),
+                : [new TableRow({ children: [new TableCell({ margins: { top: 60, bottom: 60, left: 60, right: 60 }, children: [new Paragraph('-')] }), new TableCell({ margins: { top: 60, bottom: 60, left: 60, right: 60 }, children: [new Paragraph('Belum ada material')] }), new TableCell({ margins: { top: 60, bottom: 60, left: 60, right: 60 }, children: [new Paragraph('-')] })] })]),
             ],
           }),
-          new Paragraph({ text: '' }),
-          new Paragraph({ text: '' }),
+
+          new Paragraph({ spacing: { before: 480 }, text: '' }),
 
           new Table({
             width: { size: 100, type: WidthType.PERCENTAGE },
@@ -124,16 +164,9 @@ export async function buildWorkOrderDocx(wo: WorkOrderFull): Promise<Buffer> {
             rows: [
               new TableRow({
                 children: [
-                  new TableCell({ borders: { top: { style: BorderStyle.NONE }, bottom: { style: BorderStyle.NONE }, left: { style: BorderStyle.NONE }, right: { style: BorderStyle.NONE } }, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun('Dibuat oleh,')] })] }),
-                  new TableCell({ borders: { top: { style: BorderStyle.NONE }, bottom: { style: BorderStyle.NONE }, left: { style: BorderStyle.NONE }, right: { style: BorderStyle.NONE } }, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun('Disetujui oleh,')] })] }),
-                  new TableCell({ borders: { top: { style: BorderStyle.NONE }, bottom: { style: BorderStyle.NONE }, left: { style: BorderStyle.NONE }, right: { style: BorderStyle.NONE } }, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun('Diterima oleh (PIC),')] })] }),
-                ],
-              }),
-              new TableRow({
-                children: [
-                  new TableCell({ borders: { top: { style: BorderStyle.NONE }, bottom: { style: BorderStyle.NONE }, left: { style: BorderStyle.NONE }, right: { style: BorderStyle.NONE } }, children: [new Paragraph(''), new Paragraph(''), new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun('( ........................ )')] })] }),
-                  new TableCell({ borders: { top: { style: BorderStyle.NONE }, bottom: { style: BorderStyle.NONE }, left: { style: BorderStyle.NONE }, right: { style: BorderStyle.NONE } }, children: [new Paragraph(''), new Paragraph(''), new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun('( ........................ )')] })] }),
-                  new TableCell({ borders: { top: { style: BorderStyle.NONE }, bottom: { style: BorderStyle.NONE }, left: { style: BorderStyle.NONE }, right: { style: BorderStyle.NONE } }, children: [new Paragraph(''), new Paragraph(''), new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun(`( ${wo.picName ?? '........................'} )`)] })] }),
+                  signatureCell('Dibuat oleh,', sig.dibuat),
+                  signatureCell('Disetujui oleh,', sig.disetujui),
+                  signatureCell('Diterima oleh (Client),', sig.diterima),
                 ],
               }),
             ],
@@ -148,7 +181,8 @@ export async function buildWorkOrderDocx(wo: WorkOrderFull): Promise<Buffer> {
 
 // ---------- PDF ----------
 
-export async function buildWorkOrderPdf(wo: WorkOrderFull): Promise<Buffer> {
+export async function buildWorkOrderPdf(wo: WorkOrderFull, approverName: string | null): Promise<Buffer> {
+  const sig = signatureNames(wo, approverName);
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ margin: 50, size: 'A4' });
     const chunks: Buffer[] = [];
@@ -158,10 +192,11 @@ export async function buildWorkOrderPdf(wo: WorkOrderFull): Promise<Buffer> {
 
     doc.fontSize(16).font('Helvetica-Bold').text(COMPANY_NAME, { align: 'center' });
     doc.fontSize(10).font('Helvetica').text(COMPANY_ADDR, { align: 'center' });
-    doc.moveDown(1);
+    doc.moveDown(PDF_SECTION_GAP);
     doc.fontSize(14).font('Helvetica-Bold').text('SURAT PERINTAH KERJA (WORK ORDER)', { align: 'center' });
+    doc.moveDown(0.3);
     doc.fontSize(11).text(wo.code, { align: 'center' });
-    doc.moveDown(1);
+    doc.moveDown(PDF_SECTION_GAP);
 
     doc.fontSize(10).font('Helvetica');
     const infoRows: [string, string][] = [
@@ -171,47 +206,62 @@ export async function buildWorkOrderPdf(wo: WorkOrderFull): Promise<Buffer> {
       ['Lokasi', locationLabel(wo.location) + (wo.siteDetail ? ` - ${wo.siteDetail}` : '')],
       ['Tanggal Mulai', fmtDate(wo.startDate)],
       ['Target Selesai', fmtDate(wo.targetDate)],
-      ['PIC', wo.picName ?? '-'],
+      ['PIC SJW (Internal)', wo.picName ?? '-'],
+      ['PIC Client', wo.client.contactName ?? '-'],
       ['Diterbitkan', fmtDate(new Date())],
+      ['Dibuat oleh', sig.dibuat ?? '-'],
     ];
     for (const [label, value] of infoRows) {
-      doc.font('Helvetica-Bold').text(`${label}: `, { continued: true }).font('Helvetica').text(value);
+      doc.text(`${label} : ${value}`, { lineGap: 4 });
+      doc.moveDown(PDF_ROW_GAP);
     }
-    doc.moveDown(0.5);
+    doc.moveDown(PDF_SECTION_GAP - PDF_ROW_GAP);
 
     if (wo.description) {
-      doc.font('Helvetica-Bold').text('Deskripsi: ', { continued: true }).font('Helvetica').text(wo.description);
-      doc.moveDown(0.5);
+      doc.font('Helvetica-Bold').fontSize(12).text('Deskripsi');
+      doc.moveDown(0.3);
+      doc.font('Helvetica').fontSize(10).text(wo.description, { lineGap: 4 });
+      doc.moveDown(PDF_SECTION_GAP);
     }
 
-    doc.moveDown(0.5).font('Helvetica-Bold').fontSize(12).text('Rincian Pekerjaan');
+    doc.font('Helvetica-Bold').fontSize(12).text('Rincian Pekerjaan');
+    doc.moveDown(0.4);
     doc.fontSize(10).font('Helvetica');
     if (wo.tasks.length > 0) {
-      wo.tasks.forEach((t, i) => doc.text(`${i + 1}. ${t.description}`));
+      wo.tasks.forEach((t) => {
+        doc.text(`${t.sortOrder + 1}. ${t.description}`, { lineGap: 4 });
+        doc.moveDown(PDF_ROW_GAP);
+      });
     } else {
       doc.text('Belum ada rincian pekerjaan.');
+      doc.moveDown(PDF_ROW_GAP);
     }
-    doc.moveDown(0.5);
+    doc.moveDown(PDF_SECTION_GAP - PDF_ROW_GAP);
 
     doc.font('Helvetica-Bold').fontSize(12).text('Material / Part Dibutuhkan');
+    doc.moveDown(0.4);
     doc.fontSize(10).font('Helvetica');
     if (wo.parts.length > 0) {
-      wo.parts.forEach((p, i) => doc.text(`${i + 1}. ${partName(p)} - ${p.quantityNeeded} ${p.unit ?? ''}`.trim()));
+      wo.parts.forEach((p, i) => {
+        doc.text(`${i + 1}. ${partName(p)} - ${p.quantityNeeded} ${p.unit ?? ''}`.trim(), { lineGap: 4 });
+        doc.moveDown(PDF_ROW_GAP);
+      });
     } else {
       doc.text('Belum ada material.');
+      doc.moveDown(PDF_ROW_GAP);
     }
 
-    doc.moveDown(3);
+    doc.moveDown(PDF_SECTION_GAP + 1);
     const colWidth = (doc.page.width - 100) / 3;
     const y = doc.y;
     doc.fontSize(10);
     doc.text('Dibuat oleh,', 50, y, { width: colWidth, align: 'center' });
     doc.text('Disetujui oleh,', 50 + colWidth, y, { width: colWidth, align: 'center' });
-    doc.text('Diterima oleh (PIC),', 50 + colWidth * 2, y, { width: colWidth, align: 'center' });
-    const y2 = y + 50;
-    doc.text('( ........................ )', 50, y2, { width: colWidth, align: 'center' });
-    doc.text('( ........................ )', 50 + colWidth, y2, { width: colWidth, align: 'center' });
-    doc.text(`( ${wo.picName ?? '........................'} )`, 50 + colWidth * 2, y2, { width: colWidth, align: 'center' });
+    doc.text('Diterima oleh (Client),', 50 + colWidth * 2, y, { width: colWidth, align: 'center' });
+    const y2 = y + 55;
+    doc.text(`( ${sig.dibuat ?? BLANK_SIGNATURE} )`, 50, y2, { width: colWidth, align: 'center' });
+    doc.text(`( ${sig.disetujui ?? BLANK_SIGNATURE} )`, 50 + colWidth, y2, { width: colWidth, align: 'center' });
+    doc.text(`( ${sig.diterima ?? BLANK_SIGNATURE} )`, 50 + colWidth * 2, y2, { width: colWidth, align: 'center' });
 
     doc.end();
   });
