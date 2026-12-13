@@ -7,6 +7,7 @@ export type InvoiceStatus = 'DRAFT' | 'TERKIRIM' | 'LUNAS' | 'JATUH_TEMPO';
 export type DocumentCategory = 'SERTIFIKAT_ISO' | 'SBU' | 'KONTRAK' | 'LAINNYA';
 export type DocumentStatus = 'VALID' | 'PERLU_PERPANJANGAN' | 'EXPIRED';
 export type ClientStatus = 'ACTIVE' | 'INACTIVE';
+export type AttendanceStatus = 'HADIR' | 'IZIN' | 'SAKIT';
 
 export type ModuleKey = 'PEKERJAAN' | 'KEUANGAN' | 'SDM' | 'INVENTARIS' | 'DOKUMEN' | 'KLIEN';
 export type PermissionLevel = 'NONE' | 'VIEW' | 'FULL';
@@ -55,7 +56,19 @@ export interface Employee {
   k3ExpiryDate?: string | null;
   phone?: string | null;
   active: boolean;
+  userId?: string | null;
   assignments?: { workOrder: { id: string; code: string; title: string } }[];
+}
+
+export interface Attendance {
+  id: string;
+  employeeId: string;
+  date: string;
+  status: AttendanceStatus;
+  picName?: string | null;
+  jamMulai?: string | null;
+  jamSelesai?: string | null;
+  pekerjaan?: string | null;
 }
 
 export interface WorkOrderTask {

@@ -10,6 +10,7 @@ const TITLES: Record<string, string> = {
   '/dokumen': 'Dokumen & Sertifikasi',
   '/klien': 'Klien',
   '/pengaturan': 'Pengaturan',
+  '/absen-saya': 'Absen Saya',
 };
 
 export function Topbar({ onOpenMobileMenu }: { onOpenMobileMenu: () => void }) {

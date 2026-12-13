@@ -48,7 +48,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const result = await api.post<{ token: string; user: AuthUser }>('/api/auth/login', { email, password });
     window.localStorage.setItem('sjw_token', result.token);
     setUser(result.user);
-    navigate('/');
+    navigate(result.user.role.key === 'KARYAWAN' ? '/absen-saya' : '/');
   }
 
   function logout() {

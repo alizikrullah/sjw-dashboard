@@ -15,6 +15,7 @@ import documentsRoutes from './routes/documents.routes';
 import dashboardRoutes from './routes/dashboard.routes';
 import usersRoutes from './routes/users.routes';
 import rolesRoutes from './routes/roles.routes';
+import attendanceRoutes from './routes/attendance.routes';
 
 export function createApp() {
   const app = express();
@@ -36,6 +37,7 @@ export function createApp() {
   app.use('/api/dashboard', dashboardRoutes);
   app.use('/api/users', usersRoutes);
   app.use('/api/roles', rolesRoutes);
+  app.use('/api/attendance', attendanceRoutes);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

@@ -31,6 +31,11 @@ export default function DashboardLayout() {
 
   useEffect(() => {
     if (!user) return;
+    // Karyawan cuma boleh di 1 halaman self-service, modul lain bukan urusan dia.
+    if (user.role.key === 'KARYAWAN') {
+      if (pathname !== '/absen-saya') navigate('/absen-saya', { replace: true });
+      return;
+    }
     // Jaga-jaga kalau user ngetik URL modul yang ga dia punya akses (backend udah nolak juga,
     // ini cuma biar UX-nya ga nyasar ke halaman kosong/error).
     if (pathname === '/pengaturan' && !user.role.isSuperRole) {

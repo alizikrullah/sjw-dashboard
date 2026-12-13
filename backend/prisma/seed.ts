@@ -27,6 +27,7 @@ async function main() {
   await prisma.companyDocument.deleteMany({});
   await prisma.workOrder.deleteMany({});
   await prisma.inventoryItem.deleteMany({});
+  await prisma.attendance.deleteMany({});
   await prisma.employee.deleteMany({});
   await prisma.client.deleteMany({});
   await prisma.user.deleteMany({});
@@ -58,6 +59,11 @@ async function main() {
       isSuperRole: false,
       perms: { PEKERJAAN: 'VIEW', KEUANGAN: 'FULL', INVENTARIS: 'VIEW', KLIEN: 'VIEW' },
     },
+    // Karyawan: akun individual tiap pekerja lapangan, BUKAN modul-based kayak role
+    // lain. Semua modul NONE (perms kosong) -- akses mereka cuma via endpoint
+    // self-service /api/attendance/me/* yang dicek lewat Employee.userId, bukan
+    // lewat requirePermission(module).
+    { key: 'KARYAWAN', label: 'Karyawan', isSuperRole: false, perms: {} },
   ] as const;
 
   const ALL_MODULES = ['PEKERJAAN', 'KEUANGAN', 'SDM', 'INVENTARIS', 'DOKUMEN', 'KLIEN'] as const;
@@ -85,6 +91,9 @@ async function main() {
     { name: 'Ridwan', email: 'ridwan@sjw.com', roleKey: 'ADMIN' },
     { name: 'Ade R', email: 'ade.r@sjw.com', roleKey: 'STAFF_SDM' },
     { name: 'Akbar', email: 'akbar@sjw.com', roleKey: 'STAFF_FINANCE' },
+    // Akun test buat karyawan lapangan (self-service absen) -- beda dari Ade R
+    // (Staff SDM, ngurus modul SDM) biar ga ketuker fungsinya.
+    { name: 'Ade Rahmatullah', email: 'ade.rahmatullah@sjw.com', roleKey: 'KARYAWAN' },
   ];
   for (const u of userDefs) {
     await prisma.user.create({
@@ -95,6 +104,7 @@ async function main() {
   // buat semua WO demo di bawah (user beneran bikin WO baru lewat form, otomatis
   // ke-assign ke diri sendiri; ini cuma buat data seed/demo yang udah ada).
   const ridwan = await prisma.user.findUniqueOrThrow({ where: { email: 'ridwan@sjw.com' } });
+  const adeRahmatullahUser = await prisma.user.findUniqueOrThrow({ where: { email: 'ade.rahmatullah@sjw.com' } });
 
   // ---------- Clients ----------
   // Cuma 1 client real buat demo ini: PT Asahimas Flat Glass Tbk (satu-satunya client yang
@@ -113,7 +123,7 @@ async function main() {
   });
 
   // ---------- Employees ----------
-  const [deni, budi, agus, rudi, joko, siti, hendra] = await Promise.all([
+  const [deni, budi, agus, rudi, joko, siti, hendra, ade] = await Promise.all([
     prisma.employee.create({
       data: { name: 'Deni Setiawan', position: 'Welder (SMAW)', department: 'Fabrikasi', skills: 'Las SMAW, Fabrikasi logam', k3Certified: true, k3ExpiryDate: daysFromNow(300), phone: '08xx-0001' },
     }),
@@ -134,6 +144,9 @@ async function main() {
     }),
     prisma.employee.create({
       data: { name: 'Hendra Gunawan', position: 'Supervisor Lapangan', department: 'Operasional', skills: 'Koordinasi tim on-site, QC', k3Certified: true, k3ExpiryDate: daysFromNow(220), phone: '08xx-0007' },
+    }),
+    prisma.employee.create({
+      data: { name: 'Ade Rahmatullah', position: 'Teknisi Lapangan', department: 'Operasional', skills: 'Cleaning & maintenance area produksi', k3Certified: true, k3ExpiryDate: daysFromNow(260), phone: '08xx-0008', userId: adeRahmatullahUser.id },
     }),
   ]);
 
@@ -322,6 +335,60 @@ async function main() {
       { workOrderId: wo6.id, description: 'Cek kebocoran selang & fitting', done: false, sortOrder: 2 },
     ],
   });
+
+  // ---------- Absensi (10 hari kerja terakhir, Senin-Jumat) ----------
+  // Siti (admin/finance, kerja kantoran) dikecualikan -- absensi+pekerjaan-per-PIC
+  // ini konteksnya pekerja lapangan yang ditugasin harian oleh PIC client.
+  const fieldEmployees = [deni, budi, agus, rudi, joko, hendra, ade];
+  const picPool = ['Mr Agus', 'Mr Akhmad', 'Mr Heru', 'Mr Didik', 'Mr Ferry'];
+  const workPool = [
+    'Cleaning area produksi & cek kebersihan mesin',
+    'Lubrikasi conveyor & cek kekencangan baut',
+    'Cek & ganti filter panel listrik',
+    'Preventive maintenance motor & bearing',
+    'Perbaikan minor jalur pipa & fitting',
+    'Pengecekan sensor & kalibrasi alat ukur',
+    'Fabrikasi bracket & dudukan komponen',
+    'Cat ulang area kerja & perbaikan ringan',
+  ];
+
+  function lastWeekdays(n: number): Date[] {
+    const days: Date[] = [];
+    const d = new Date();
+    while (days.length < n) {
+      d.setDate(d.getDate() - 1);
+      const day = d.getDay(); // 0 = Minggu, 6 = Sabtu
+      if (day !== 0 && day !== 6) days.push(new Date(d));
+    }
+    return days.reverse();
+  }
+
+  const workDays = lastWeekdays(10);
+  const attendanceRows: {
+    employeeId: string;
+    date: Date;
+    status: 'HADIR' | 'IZIN' | 'SAKIT';
+    picName?: string;
+    jamMulai?: string;
+    jamSelesai?: string;
+    pekerjaan?: string;
+  }[] = [];
+  fieldEmployees.forEach((emp, ei) => {
+    workDays.forEach((date, di) => {
+      // Pola deterministik (bukan Math.random) biar seed idempotent/reproducible.
+      const seed = (ei * 7 + di * 3) % 17;
+      const status = seed === 5 ? 'IZIN' : seed === 11 ? 'SAKIT' : 'HADIR';
+      const row: (typeof attendanceRows)[number] = { employeeId: emp.id, date, status };
+      if (status === 'HADIR') {
+        row.picName = picPool[(ei + di) % picPool.length];
+        row.jamMulai = '08:00';
+        row.jamSelesai = di % 6 === 0 ? '19:00' : '17:00';
+        row.pekerjaan = workPool[(ei * 3 + di) % workPool.length];
+      }
+      attendanceRows.push(row);
+    });
+  });
+  await prisma.attendance.createMany({ data: attendanceRows });
 
   // ---------- Invoices (termasuk histori buat revenue trend chart) ----------
   // Semua invoice sekarang di bawah client Asahimas juga.

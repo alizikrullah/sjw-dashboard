@@ -13,6 +13,7 @@ import {
   ChevronsLeft,
   ChevronsRight,
   X,
+  CalendarCheck,
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import type { ModuleKey } from '@/lib/types';
@@ -44,7 +45,10 @@ interface SidebarProps {
 export function Sidebar({ collapsed, onToggleCollapsed, mobileOpen, onCloseMobile }: SidebarProps) {
   const { can, user } = useAuth();
 
-  const visibleItems = NAV_ITEMS.filter((item) => !item.module || can(item.module));
+  const isKaryawan = user?.role.key === 'KARYAWAN';
+  const visibleItems = isKaryawan
+    ? [{ to: '/absen-saya', label: 'Absen Saya', icon: CalendarCheck }]
+    : NAV_ITEMS.filter((item) => !item.module || can(item.module));
 
   return (
     <>

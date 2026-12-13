@@ -27,6 +27,9 @@ const STATUS_VARIANT: Record<string, keyof typeof VARIANT_CLASSES> = {
   EXPIRED: 'danger',
   ACTIVE: 'success',
   INACTIVE: 'neutral',
+  HADIR: 'success',
+  IZIN: 'info',
+  SAKIT: 'warning',
 };
 
 const LABEL: Record<string, string> = {
@@ -50,6 +53,9 @@ const LABEL: Record<string, string> = {
   PROYEK: 'Proyek',
   WORKSHOP: 'Workshop',
   ON_SITE: 'On-Site',
+  HADIR: 'Hadir',
+  IZIN: 'Izin',
+  SAKIT: 'Sakit',
 };
 
 export function StatusBadge({ status }: { status: string }) {
