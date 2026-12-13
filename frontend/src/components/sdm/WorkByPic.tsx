@@ -49,18 +49,18 @@ export function WorkByPic() {
         <Card key={group.picName}>
           <CardHeader title={group.picName} subtitle={`${group.entries.length} entri`} icon={<UserCircle2 size={16} />} />
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[420px] whitespace-nowrap text-sm">
+            <table className="w-full min-w-[420px] table-fixed whitespace-nowrap text-sm">
               <thead>
                 <tr className="border-b border-slate-100 text-left text-xs text-slate-500">
-                  <th className="px-5 py-2.5 font-medium">Karyawan</th>
-                  <th className="px-5 py-2.5 font-medium">Jam</th>
-                  <th className="px-5 py-2.5 font-medium">Pekerjaan</th>
+                  <th className="w-[26%] px-5 py-2.5 font-medium">Karyawan</th>
+                  <th className="w-[18%] px-5 py-2.5 font-medium">Jam</th>
+                  <th className="w-[56%] px-5 py-2.5 font-medium">Pekerjaan</th>
                 </tr>
               </thead>
               <tbody>
                 {group.entries.map((e, i) => (
                   <tr key={i} className="border-b border-slate-50 last:border-0">
-                    <td className="px-5 py-2.5 font-medium text-slate-700">{e.employeeName}</td>
+                    <td className="truncate px-5 py-2.5 font-medium text-slate-700">{e.employeeName}</td>
                     <td className="px-5 py-2.5 text-xs text-slate-500">{e.jamMulai ?? '-'}-{e.jamSelesai ?? '-'}</td>
                     <td className="whitespace-normal px-5 py-2.5 text-xs text-slate-600">{e.pekerjaan ?? '-'}</td>
                   </tr>
