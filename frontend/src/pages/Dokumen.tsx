@@ -3,7 +3,7 @@ import { FileCheck2, Plus, Pencil, Trash2 } from 'lucide-react';
 import { ApiClientError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useCrud } from '@/hooks/useCrud';
-import type { CompanyDocument, DocumentCategory, DocumentStatus } from '@/lib/types';
+import type { CompanyDocument, DocumentCategory } from '@/lib/types';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { StatusBadge } from '@/components/ui/Badge';
 import { StatChip, StatChipRow } from '@/components/ui/StatChip';
@@ -20,15 +20,12 @@ const CATEGORY_LABEL: Record<DocumentCategory, string> = {
   LAINNYA: 'Lainnya',
 };
 
-const STATUS_OPTIONS: DocumentStatus[] = ['VALID', 'PERLU_PERPANJANGAN', 'EXPIRED'];
-
 type FormState = {
   title: string;
   category: DocumentCategory;
   issuedBy: string;
   issueDate: string;
   expiryDate: string;
-  status: DocumentStatus;
   fileUrl: string;
   notes: string;
 };
@@ -39,7 +36,6 @@ const EMPTY_FORM: FormState = {
   issuedBy: '',
   issueDate: '',
   expiryDate: '',
-  status: 'VALID',
   fileUrl: '',
   notes: '',
 };
@@ -51,7 +47,6 @@ function toForm(d: CompanyDocument): FormState {
     issuedBy: d.issuedBy ?? '',
     issueDate: d.issueDate?.slice(0, 10) ?? '',
     expiryDate: d.expiryDate?.slice(0, 10) ?? '',
-    status: d.status,
     fileUrl: d.fileUrl ?? '',
     notes: d.notes ?? '',
   };
@@ -201,27 +196,19 @@ export default function DokumenPage() {
         <form onSubmit={handleSubmit} className="space-y-3">
           {formError && <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-600">{formError}</p>}
           <TextField label="Judul Dokumen" required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <SelectField label="Kategori" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value as DocumentCategory })}>
-              {Object.entries(CATEGORY_LABEL).map(([key, label]) => (
-                <option key={key} value={key}>
-                  {label}
-                </option>
-              ))}
-            </SelectField>
-            <SelectField label="Status" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as DocumentStatus })}>
-              {STATUS_OPTIONS.map((s) => (
-                <option key={s} value={s}>
-                  {s.replace('_', ' ')}
-                </option>
-              ))}
-            </SelectField>
-          </div>
+          <SelectField label="Kategori" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value as DocumentCategory })}>
+            {Object.entries(CATEGORY_LABEL).map(([key, label]) => (
+              <option key={key} value={key}>
+                {label}
+              </option>
+            ))}
+          </SelectField>
           <TextField label="Diterbitkan Oleh" value={form.issuedBy} onChange={(e) => setForm({ ...form, issuedBy: e.target.value })} />
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <TextField label="Tanggal Terbit" type="date" value={form.issueDate} onChange={(e) => setForm({ ...form, issueDate: e.target.value })} />
             <TextField label="Tanggal Expired" type="date" value={form.expiryDate} onChange={(e) => setForm({ ...form, expiryDate: e.target.value })} />
           </div>
+          <p className="-mt-1 text-xs text-slate-400">Status (Valid / Perlu Perpanjangan / Expired) dihitung otomatis dari Tanggal Expired, ga perlu diisi manual.</p>
           <TextField label="Link File (opsional)" value={form.fileUrl} onChange={(e) => setForm({ ...form, fileUrl: e.target.value })} />
           <TextareaField label="Catatan" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
         </form>

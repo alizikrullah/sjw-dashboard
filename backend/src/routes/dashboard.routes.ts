@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { prisma } from '../lib/prisma';
 import { asyncHandler } from '../lib/asyncHandler';
 import { requireAuth, type AuthRequest } from '../middleware/auth';
+import { computeDocumentStatus } from '../lib/documentStatus';
 
 const router = Router();
 
@@ -12,18 +13,14 @@ router.get(
     const perms = req.user!.permissions;
     const canSee = (m: keyof typeof perms) => req.user!.isSuperRole || perms[m] !== 'NONE';
 
-    const [activeWorkOrders, allWorkOrders, invoices, activeEmployees, inventoryLow, documents, allDocuments] =
+    const [activeWorkOrders, allWorkOrders, invoices, activeEmployees, inventoryLow, allDocuments] =
       await Promise.all([
         prisma.workOrder.count({ where: { status: 'BERJALAN' } }),
         prisma.workOrder.findMany({ select: { status: true, type: true, contractValue: true } }),
         prisma.invoice.findMany({ select: { amount: true, ppnAmount: true, status: true, issueDate: true } }),
         prisma.employee.count({ where: { active: true } }),
         prisma.inventoryItem.count({ where: { status: 'MENIPIS' } }),
-        prisma.companyDocument.findMany({
-          where: { status: { in: ['PERLU_PERPANJANGAN', 'EXPIRED'] } },
-          select: { id: true, title: true, status: true, expiryDate: true },
-        }),
-        prisma.companyDocument.findMany({ select: { status: true } }),
+        prisma.companyDocument.findMany({ select: { id: true, title: true, expiryDate: true } }),
       ]);
 
     const activeContractValue = allWorkOrders
@@ -56,11 +53,15 @@ router.get(
       .slice(-6)
       .map(([month, total]) => ({ month, total }));
 
-    // Skor kepatuhan dokumen & sertifikasi (% dokumen berstatus VALID dari semua dokumen)
+    // Skor kepatuhan dokumen & sertifikasi (% dokumen berstatus VALID dari semua dokumen).
+    // Status dihitung LIVE dari expiryDate (lib/documentStatus.ts), bukan kolom
+    // mentah -- biar ga pernah diam-diam basi walau ga ada write baru.
+    const documentsWithStatus = allDocuments.map((d) => ({ ...d, status: computeDocumentStatus(d.expiryDate) }));
+    const documentsNeedAttention = documentsWithStatus.filter((d) => d.status !== 'VALID');
     const documentComplianceScore =
-      allDocuments.length === 0
+      documentsWithStatus.length === 0
         ? 100
-        : Math.round((allDocuments.filter((d) => d.status === 'VALID').length / allDocuments.length) * 100);
+        : Math.round((documentsWithStatus.filter((d) => d.status === 'VALID').length / documentsWithStatus.length) * 100);
 
     // Widget di-gate sesuai modul sumbernya -- role yang ga punya akses modul itu
     // ga dikirimin datanya sama sekali (bukan cuma disembunyiin di UI).
@@ -84,7 +85,7 @@ router.get(
         ...(canSee('INVENTARIS') ? { inventoryLowCount: inventoryLow } : {}),
         ...(canSee('DOKUMEN')
           ? {
-              documentsNeedAttention: documents,
+              documentsNeedAttention,
               documentComplianceScore,
             }
           : {}),

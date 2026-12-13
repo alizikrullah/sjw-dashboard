@@ -441,7 +441,7 @@ async function main() {
   // Siti (admin/finance, kerja kantoran) dikecualikan -- absensi+pekerjaan-per-PIC
   // ini konteksnya pekerja lapangan yang ditugasin harian oleh PIC client.
   const fieldEmployees = [deni, budi, agus, rudi, joko, hendra, ade];
-  const picPool = ['Mr Agus', 'Mr Akhmad', 'Mr Heru', 'Mr Didik', 'Mr Ferry'];
+  const picPool = ['Pak Agus', 'Pak Akhmad', 'Pak Heru', 'Pak Didik', 'Pak Ferry'];
   const workPool = [
     'Cleaning area produksi & cek kebersihan mesin',
     'Lubrikasi conveyor & cek kekencangan baut',
