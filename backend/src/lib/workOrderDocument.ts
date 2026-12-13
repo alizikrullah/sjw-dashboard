@@ -35,6 +35,7 @@ function locationLabel(l: string): string {
 const STATUS_LABEL: Record<string, string> = {
   BELUM_MULAI: 'Belum Mulai',
   BERJALAN: 'Berjalan',
+  PENAGIHAN: 'Penagihan',
   SELESAI: 'Selesai',
   TERTUNDA: 'Tertunda',
 };

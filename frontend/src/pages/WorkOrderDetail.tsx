@@ -13,7 +13,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { TextField, SelectField, TextareaField } from '@/components/ui/FormField';
 import { formatCurrency, formatDate } from '@/lib/format';
 
-const STATUS_OPTIONS: WorkOrderStatus[] = ['BELUM_MULAI', 'BERJALAN', 'SELESAI', 'TERTUNDA'];
+const STATUS_OPTIONS: WorkOrderStatus[] = ['BELUM_MULAI', 'BERJALAN', 'PENAGIHAN', 'SELESAI', 'TERTUNDA'];
 
 type EditForm = {
   code: string;

@@ -11,6 +11,7 @@ const VARIANT_CLASSES: Record<string, string> = {
 
 const STATUS_VARIANT: Record<string, keyof typeof VARIANT_CLASSES> = {
   BERJALAN: 'info',
+  PENAGIHAN: 'warning',
   SELESAI: 'success',
   TERTUNDA: 'danger',
   BELUM_MULAI: 'neutral',
@@ -34,6 +35,7 @@ const STATUS_VARIANT: Record<string, keyof typeof VARIANT_CLASSES> = {
 
 const LABEL: Record<string, string> = {
   BERJALAN: 'Berjalan',
+  PENAGIHAN: 'Penagihan',
   SELESAI: 'Selesai',
   TERTUNDA: 'Tertunda',
   BELUM_MULAI: 'Belum Mulai',

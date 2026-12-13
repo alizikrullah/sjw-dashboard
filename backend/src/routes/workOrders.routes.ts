@@ -21,13 +21,31 @@ const workOrderSchema = z.object({
   targetDate: z.coerce.date().optional().nullable(),
   nextDueDate: z.coerce.date().optional().nullable(),
   progressPct: z.number().min(0).max(100).optional(),
-  status: z.enum(['BELUM_MULAI', 'BERJALAN', 'SELESAI', 'TERTUNDA']).optional(),
+  status: z.enum(['BELUM_MULAI', 'BERJALAN', 'PENAGIHAN', 'SELESAI', 'TERTUNDA']).optional(),
   contractValue: z.number().optional().nullable(),
   clientPicName: z.string().optional().nullable(),
 });
 
 // Status yang nandain pekerjaan beneran mulai dikerjain -> titik konsumsi stock part.
-const EXECUTION_STATUSES = new Set(['BERJALAN', 'SELESAI']);
+// PENAGIHAN diikutin juga buat jaga-jaga WO yang loncat langsung dari Belum Mulai
+// ke Penagihan tanpa pernah eksplisit "Berjalan" dulu.
+const EXECUTION_STATUSES = new Set(['BERJALAN', 'PENAGIHAN', 'SELESAI']);
+
+// Nomor invoice format "INV-{tahun}-{urut 3 digit}", urutan dihitung dari invoice
+// ber-prefix sama di tahun yang sama (skip invoice historis "INV-{tahun}-H..").
+async function generateNextInvoiceNumber(tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0], year: number) {
+  const prefix = `INV-${year}-`;
+  const existing = await tx.invoice.findMany({
+    where: { number: { startsWith: prefix } },
+    select: { number: true },
+  });
+  let maxSeq = 0;
+  for (const inv of existing) {
+    const suffix = inv.number.slice(prefix.length);
+    if (/^\d+$/.test(suffix)) maxSeq = Math.max(maxSeq, Number(suffix));
+  }
+  return `${prefix}${String(maxSeq + 1).padStart(3, '0')}`;
+}
 
 router.get(
   '/',
@@ -93,13 +111,19 @@ router.patch(
     if (!existing) throw new ApiError(404, 'Work order tidak ditemukan');
 
     const enteringExecution = !!body.status && EXECUTION_STATUSES.has(body.status) && !EXECUTION_STATUSES.has(existing.status);
+    // WO baru pertama kali masuk tahap Penagihan -> auto-bikin draft invoice
+    // (dana tertahan) biar Finance ga perlu inget-inget bikin manual. Masih
+    // status DRAFT, Finance tetep yang isi/cek nomor+jatuh tempo final sebelum
+    // dikirim -- bukan langsung jadi tagihan resmi otomatis.
+    const enteringPenagihan = body.status === 'PENAGIHAN' && existing.status !== 'PENAGIHAN';
 
     const workOrder = await prisma.$transaction(async (tx) => {
       const updated = await tx.workOrder.update({ where: { id: req.params.id }, data: body });
 
-      // Begitu WO pertama kali masuk status eksekusi (Berjalan/Selesai), part yang
-      // masih reserved (belum consumed) dikonsumsi beneran: stock fisik berkurang,
-      // reserved dilepas bareng -- sekali jalan per WO, idempotent lewat flag consumed.
+      // Begitu WO pertama kali masuk status eksekusi (Berjalan/Penagihan/Selesai),
+      // part yang masih reserved (belum consumed) dikonsumsi beneran: stock fisik
+      // berkurang, reserved dilepas bareng -- sekali jalan per WO, idempotent
+      // lewat flag consumed.
       if (enteringExecution) {
         const pendingParts = await tx.workOrderPart.findMany({
           where: { workOrderId: req.params.id, consumed: false, inventoryItemId: { not: null } },
@@ -117,6 +141,27 @@ router.patch(
           where: { workOrderId: req.params.id, consumed: false },
           data: { consumed: true },
         });
+      }
+
+      if (enteringPenagihan) {
+        const alreadyHasInvoice = await tx.invoice.count({ where: { workOrderId: req.params.id } });
+        if (alreadyHasInvoice === 0) {
+          const now = new Date();
+          const dueDate = new Date(now);
+          dueDate.setUTCDate(dueDate.getUTCDate() + 30); // default term NET-30, Finance bisa ubah
+          const number = await generateNextInvoiceNumber(tx, now.getUTCFullYear());
+          await tx.invoice.create({
+            data: {
+              number,
+              clientId: updated.clientId,
+              workOrderId: updated.id,
+              issueDate: now,
+              dueDate,
+              amount: updated.contractValue ?? 0,
+              status: 'DRAFT',
+            },
+          });
+        }
       }
 
       return updated;

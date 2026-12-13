@@ -1,6 +1,6 @@
 export type WorkOrderType = 'PROYEK' | 'MAINTENANCE';
 export type WorkLocation = 'WORKSHOP' | 'ON_SITE';
-export type WorkOrderStatus = 'BELUM_MULAI' | 'BERJALAN' | 'SELESAI' | 'TERTUNDA';
+export type WorkOrderStatus = 'BELUM_MULAI' | 'BERJALAN' | 'PENAGIHAN' | 'SELESAI' | 'TERTUNDA';
 export type InventoryCategory = 'BAHAN_BAKU' | 'SPAREPART_WIP' | 'MESIN_ALAT' | 'APD';
 export type InventoryStatus = 'TERSEDIA' | 'MENIPIS' | 'DIPAKAI' | 'MAINTENANCE';
 export type InvoiceStatus = 'DRAFT' | 'TERKIRIM' | 'LUNAS' | 'JATUH_TEMPO';

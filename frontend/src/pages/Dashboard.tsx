@@ -25,6 +25,7 @@ import { formatCurrency, formatDate } from '@/lib/format';
 
 const STATUS_COLOR: Record<string, string> = {
   BERJALAN: '#2563eb',
+  PENAGIHAN: '#d97706',
   SELESAI: '#059669',
   TERTUNDA: '#e11d48',
   BELUM_MULAI: '#94a3b8',
@@ -32,6 +33,7 @@ const STATUS_COLOR: Record<string, string> = {
 
 const STATUS_LABEL: Record<string, string> = {
   BERJALAN: 'Berjalan',
+  PENAGIHAN: 'Penagihan',
   SELESAI: 'Selesai',
   TERTUNDA: 'Tertunda',
   BELUM_MULAI: 'Belum Mulai',

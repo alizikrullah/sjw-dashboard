@@ -15,11 +15,12 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { TextField, SelectField, TextareaField } from '@/components/ui/FormField';
 import { formatCurrency, formatDate, todayLocal } from '@/lib/format';
 
-const STATUS_OPTIONS: WorkOrderStatus[] = ['BELUM_MULAI', 'BERJALAN', 'SELESAI', 'TERTUNDA'];
+const STATUS_OPTIONS: WorkOrderStatus[] = ['BELUM_MULAI', 'BERJALAN', 'PENAGIHAN', 'SELESAI', 'TERTUNDA'];
 const TYPE_OPTIONS: WorkOrderType[] = ['PROYEK', 'MAINTENANCE'];
 
 const STATUS_DOT_COLOR: Record<WorkOrderStatus, string> = {
   BERJALAN: '#2563eb',
+  PENAGIHAN: '#d97706',
   SELESAI: '#059669',
   TERTUNDA: '#e11d48',
   BELUM_MULAI: '#94a3b8',
@@ -27,6 +28,7 @@ const STATUS_DOT_COLOR: Record<WorkOrderStatus, string> = {
 
 const STATUS_LABEL_SHORT: Record<WorkOrderStatus, string> = {
   BERJALAN: 'Berjalan',
+  PENAGIHAN: 'Penagihan',
   SELESAI: 'Selesai',
   TERTUNDA: 'Tertunda',
   BELUM_MULAI: 'Belum Mulai',
@@ -99,7 +101,7 @@ export default function PekerjaanPage() {
 
   // Distribusi status dari data yang sama persis dengan tabel di bawah (bukan API/angka terpisah)
   const statusCounts = useMemo(() => {
-    const counts: Record<WorkOrderStatus, number> = { BERJALAN: 0, SELESAI: 0, TERTUNDA: 0, BELUM_MULAI: 0 };
+    const counts: Record<WorkOrderStatus, number> = { BERJALAN: 0, PENAGIHAN: 0, SELESAI: 0, TERTUNDA: 0, BELUM_MULAI: 0 };
     for (const wo of workOrders) counts[wo.status]++;
     return counts;
   }, [workOrders]);
