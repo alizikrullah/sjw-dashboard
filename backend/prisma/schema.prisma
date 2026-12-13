@@ -119,7 +119,6 @@ model WorkOrder {
   progressPct    Int             @default(0)
   status         WorkOrderStatus @default(BELUM_MULAI)
   contractValue  Decimal?        @db.Decimal(14, 2)
-  picName        String?
   clientPicName  String?
 
   assignments    WorkOrderAssignment[]

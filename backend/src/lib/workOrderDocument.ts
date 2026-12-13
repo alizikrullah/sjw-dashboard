@@ -38,7 +38,7 @@ function partName(p: WorkOrderFull['parts'][number]): string {
 
 // 3 pihak beda di kolom tanda tangan: dibuat (internal SJW, otomatis dari user
 // pembuat WO), disetujui (internal SJW, Owner -- approval sebelum WO jalan),
-// diterima (pihak client yang nerima/ack, bukan PIC internal SJW di `picName`).
+// diterima (PIC pihak client yang nerima/ack pekerjaan).
 function signatureNames(wo: WorkOrderFull, approverName: string | null) {
   return {
     dibuat: wo.createdBy?.name ?? null,
@@ -99,7 +99,7 @@ export async function buildWorkOrderDocx(wo: WorkOrderFull, approverName: string
               new TableRow({ children: [infoCell('Judul Pekerjaan', wo.title), infoCell('Client', wo.client.name)] }),
               new TableRow({ children: [infoCell('Tipe', typeLabel(wo.type)), infoCell('Lokasi', locationLabel(wo.location) + (wo.siteDetail ? ` - ${wo.siteDetail}` : ''))] }),
               new TableRow({ children: [infoCell('Tanggal Mulai', fmtDate(wo.startDate)), infoCell('Target Selesai', fmtDate(wo.targetDate))] }),
-              new TableRow({ children: [infoCell('PIC SJW (Internal)', wo.picName ?? '-'), infoCell('PIC Client', wo.clientPicName ?? '-')] }),
+              new TableRow({ children: [infoCell('PIC', wo.clientPicName ?? '-'), infoCell('Status', wo.status)] }),
               new TableRow({ children: [infoCell('Diterbitkan', fmtDate(new Date())), infoCell('Dibuat oleh', sig.dibuat ?? '-')] }),
             ],
           }),
@@ -206,8 +206,8 @@ export async function buildWorkOrderPdf(wo: WorkOrderFull, approverName: string 
       ['Lokasi', locationLabel(wo.location) + (wo.siteDetail ? ` - ${wo.siteDetail}` : '')],
       ['Tanggal Mulai', fmtDate(wo.startDate)],
       ['Target Selesai', fmtDate(wo.targetDate)],
-      ['PIC SJW (Internal)', wo.picName ?? '-'],
-      ['PIC Client', wo.clientPicName ?? '-'],
+      ['PIC', wo.clientPicName ?? '-'],
+      ['Status', wo.status],
       ['Diterbitkan', fmtDate(new Date())],
       ['Dibuat oleh', sig.dibuat ?? '-'],
     ];

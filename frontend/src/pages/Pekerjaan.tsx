@@ -45,7 +45,6 @@ type FormState = {
   progressPct: number;
   status: WorkOrderStatus;
   contractValue: string;
-  picName: string;
   clientPicName: string;
 };
 
@@ -62,7 +61,6 @@ const EMPTY_FORM: FormState = {
   progressPct: 0,
   status: 'BELUM_MULAI',
   contractValue: '',
-  picName: '',
   clientPicName: '',
 };
 
@@ -123,7 +121,6 @@ export default function PekerjaanPage() {
         description: form.description || null,
         targetDate: form.targetDate || null,
         contractValue: form.contractValue ? Number(form.contractValue) : null,
-        picName: form.picName || null,
         clientPicName: form.clientPicName || null,
         progressPct: Number(form.progressPct),
       };
@@ -345,9 +342,8 @@ export default function PekerjaanPage() {
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <TextField label="Nilai Kontrak (Rp)" type="number" value={form.contractValue} onChange={(e) => setForm({ ...form, contractValue: e.target.value })} />
-            <TextField label="PIC (Internal SJW)" value={form.picName} onChange={(e) => setForm({ ...form, picName: e.target.value })} />
+            <TextField label="PIC" value={form.clientPicName} onChange={(e) => setForm({ ...form, clientPicName: e.target.value })} />
           </div>
-          <TextField label="PIC Client" value={form.clientPicName} onChange={(e) => setForm({ ...form, clientPicName: e.target.value })} />
           <TextareaField label="Deskripsi" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
         </form>
       </Modal>

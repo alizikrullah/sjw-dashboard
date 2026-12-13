@@ -93,7 +93,6 @@ export interface WorkOrder {
   progressPct: number;
   status: WorkOrderStatus;
   contractValue?: number | string | null;
-  picName?: string | null;
   clientPicName?: string | null;
   assignments?: { employee: { id: string; name: string; position: string } }[];
   tasks?: WorkOrderTask[];
