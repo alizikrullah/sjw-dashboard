@@ -26,6 +26,10 @@ const documentSchema = z.object({
   issueDate: z.coerce.date().optional().nullable(),
   expiryDate: z.coerce.date().optional().nullable(),
   fileUrl: z.string().optional().nullable(),
+  // Cuma dipake pas CREATE, buat nampung file yang keupload SEBELUM dokumen
+  // ada (lihat POST /upload di bawah) -- PATCH sengaja ga expose ini biar
+  // ganti file tetep lewat /:id/upload (yang ngurusin cleanup file lama).
+  directusFileId: z.string().optional().nullable(),
   notes: z.string().optional().nullable(),
 });
 
@@ -78,6 +82,21 @@ router.get(
   }),
 );
 
+// Upload berdiri sendiri, ga ngait ke dokumen manapun -- dipake pas mode
+// CREATE (dokumen belum punya ID). File ID hasilnya ditampung di state form
+// frontend, baru beneran ke-link begitu dokumen disimpan (POST / di bawah).
+router.post(
+  '/upload',
+  requireAuth,
+  requirePermission('DOKUMEN', 'FULL'),
+  upload.single('file'),
+  asyncHandler(async (req, res) => {
+    if (!req.file) throw new ApiError(400, 'File tidak ditemukan di request');
+    const fileId = await uploadFileToDirectus(req.file.buffer, req.file.originalname, req.file.mimetype);
+    res.json({ data: { directusFileId: fileId } });
+  }),
+);
+
 router.post(
   '/',
   requireAuth,
@@ -119,7 +138,7 @@ router.patch(
   requireAuth,
   requirePermission('DOKUMEN', 'FULL'),
   asyncHandler(async (req, res) => {
-    const body = documentSchema.partial().parse(req.body);
+    const body = documentSchema.omit({ directusFileId: true }).partial().parse(req.body);
     // expiryDate bisa aja ga dikirim di PATCH ini (cuma update title dll) --
     // ambil nilai yang bakal aktif SETELAH update buat hitung status.
     const current = await prisma.companyDocument.findUnique({ where: { id: req.params.id } });

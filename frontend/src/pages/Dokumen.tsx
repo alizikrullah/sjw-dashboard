@@ -60,19 +60,19 @@ function fileViewUrl(documentId: string): string {
 // Multipart upload butuh FormData + ga boleh set Content-Type manual (browser
 // yang nentuin boundary-nya sendiri) -- beda dari pola api.post() yang selalu
 // JSON, jadi dipisah fungsi sendiri.
-async function uploadDocumentFile(documentId: string, file: File): Promise<CompanyDocument> {
+async function postFile<T>(path: string, file: File): Promise<T> {
   const token = window.localStorage.getItem('sjw_token');
   const apiUrl = import.meta.env.VITE_API_URL ?? 'http://localhost:4000';
   const form = new FormData();
   form.append('file', file);
-  const res = await fetch(`${apiUrl}/api/documents/${documentId}/upload`, {
+  const res = await fetch(`${apiUrl}${path}`, {
     method: 'POST',
     headers: token ? { Authorization: `Bearer ${token}` } : {},
     body: form,
   });
   const json = await res.json().catch(() => ({}));
   if (!res.ok) throw new ApiClientError(res.status, json?.error?.message ?? 'Upload gagal');
-  return json.data as CompanyDocument;
+  return json.data as T;
 }
 
 export default function DokumenPage() {
@@ -88,6 +88,10 @@ export default function DokumenPage() {
   const [deleteTarget, setDeleteTarget] = useState<CompanyDocument | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [uploading, setUploading] = useState(false);
+  // File yang keupload pas mode CREATE (dokumen belum ada ID-nya) -- ke-link
+  // ke dokumen beneran begitu Simpan ditekan. Mode EDIT ga butuh ini, langsung
+  // persist ke editing.directusFileId abis upload (lihat handleFilePicked).
+  const [pendingFileId, setPendingFileId] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const grouped = useMemo(() => {
@@ -104,6 +108,7 @@ export default function DokumenPage() {
     setEditing(null);
     setForm(EMPTY_FORM);
     setFormError(null);
+    setPendingFileId(null);
     setFormOpen(true);
   }
 
@@ -111,6 +116,7 @@ export default function DokumenPage() {
     setEditing(doc);
     setForm(toForm(doc));
     setFormError(null);
+    setPendingFileId(null);
     setFormOpen(true);
   }
 
@@ -128,15 +134,9 @@ export default function DokumenPage() {
         notes: form.notes || null,
       };
       if (editing) {
-        const updated = await update(editing.id, body);
-        setEditing(updated);
+        await update(editing.id, body);
       } else {
-        const created = await create(body);
-        // Abis dibuat, pindah ke mode edit (bukan nutup form) -- biar
-        // langsung bisa upload file buat dokumen yang baru aja dibikin.
-        setEditing(created);
-        setFormError(null);
-        return;
+        await create({ ...body, directusFileId: pendingFileId });
       }
       setFormOpen(false);
     } catch (err) {
@@ -149,13 +149,22 @@ export default function DokumenPage() {
   async function handleFilePicked(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = ''; // biar bisa pilih file yg sama lagi kalau mau re-upload
-    if (!file || !editing) return;
+    if (!file) return;
     setUploading(true);
     setFormError(null);
     try {
-      const updated = await uploadDocumentFile(editing.id, file);
-      setEditing(updated);
-      await refresh();
+      if (editing) {
+        // Mode edit -- dokumen udah ada, langsung persist + file lama
+        // di-cleanup di backend (endpoint /:id/upload).
+        const updated = await postFile<CompanyDocument>(`/api/documents/${editing.id}/upload`, file);
+        setEditing(updated);
+        await refresh();
+      } else {
+        // Mode create -- belum ada dokumen buat di-link, upload berdiri
+        // sendiri dulu, ID-nya ditampung sampe Simpan ditekan.
+        const { directusFileId } = await postFile<{ directusFileId: string }>('/api/documents/upload', file);
+        setPendingFileId(directusFileId);
+      }
     } catch (err) {
       setFormError(err instanceof ApiClientError ? err.message : 'Gagal upload file');
     } finally {
@@ -176,6 +185,8 @@ export default function DokumenPage() {
       setDeleting(false);
     }
   }
+
+  const currentFileId = editing ? editing.directusFileId : pendingFileId;
 
   return (
     <div className="space-y-6">
@@ -246,7 +257,7 @@ export default function DokumenPage() {
         footer={
           <>
             <Button variant="ghost" onClick={() => setFormOpen(false)} disabled={saving}>
-              {editing ? 'Tutup' : 'Batal'}
+              Batal
             </Button>
             <Button onClick={handleSubmit} loading={saving}>
               Simpan
@@ -273,28 +284,24 @@ export default function DokumenPage() {
 
           <div className="rounded-lg border border-slate-200 p-3">
             <p className="mb-2 text-xs font-medium text-slate-600">File Dokumen</p>
-            {editing ? (
-              <>
-                {editing.directusFileId ? (
-                  <div className="mb-2 flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-xs">
-                    <span className="flex items-center gap-1.5 text-slate-600">
-                      <Paperclip size={12} /> File udah keupload
-                    </span>
-                    <a href={fileViewUrl(editing.id)} target="_blank" rel="noreferrer" className="text-blue-600 hover:underline">
-                      Lihat
-                    </a>
-                  </div>
-                ) : (
-                  <p className="mb-2 text-xs text-slate-400">Belum ada file keupload.</p>
+            {currentFileId ? (
+              <div className="mb-2 flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-xs">
+                <span className="flex items-center gap-1.5 text-slate-600">
+                  <Paperclip size={12} /> File udah keupload
+                </span>
+                {editing && (
+                  <a href={fileViewUrl(editing.id)} target="_blank" rel="noreferrer" className="text-blue-600 hover:underline">
+                    Lihat
+                  </a>
                 )}
-                <input ref={fileInputRef} type="file" accept=".pdf,.jpg,.jpeg,.png" className="hidden" onChange={handleFilePicked} />
-                <Button type="button" variant="ghost" onClick={() => fileInputRef.current?.click()} loading={uploading}>
-                  <Upload size={14} /> {editing.directusFileId ? 'Ganti File' : 'Upload File'}
-                </Button>
-              </>
+              </div>
             ) : (
-              <p className="text-xs text-slate-400">Simpan dokumennya dulu, baru bisa upload file.</p>
+              <p className="mb-2 text-xs text-slate-400">Belum ada file keupload.</p>
             )}
+            <input ref={fileInputRef} type="file" accept=".pdf,.jpg,.jpeg,.png" className="hidden" onChange={handleFilePicked} />
+            <Button type="button" variant="ghost" onClick={() => fileInputRef.current?.click()} loading={uploading}>
+              <Upload size={14} /> {currentFileId ? 'Ganti File' : 'Upload File'}
+            </Button>
           </div>
 
           <TextField label="Atau Link File Eksternal (opsional)" placeholder="https://drive.google.com/..." value={form.fileUrl} onChange={(e) => setForm({ ...form, fileUrl: e.target.value })} />
