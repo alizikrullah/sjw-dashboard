@@ -128,29 +128,29 @@ router.get(
   requireAuth,
   requirePermission('SDM', 'VIEW'),
   asyncHandler(async (req, res) => {
-    const now = new Date();
-    const month = Number(req.query.month) || now.getUTCMonth() + 1;
-    const year = Number(req.query.year) || now.getUTCFullYear();
-    const { start, end } = monthRange(month, year);
+    const dateStr = (req.query.date as string) || new Date().toISOString().slice(0, 10);
+    const date = parseDateOnly(dateStr);
+    const nextDate = new Date(date);
+    nextDate.setUTCDate(nextDate.getUTCDate() + 1);
 
     const rows = await prisma.attendance.findMany({
-      where: { date: { gte: start, lt: end }, status: 'HADIR', picName: { not: null } },
+      where: { date: { gte: date, lt: nextDate }, status: 'HADIR', picName: { not: null } },
       include: { employee: { select: { name: true } } },
-      orderBy: { date: 'asc' },
+      orderBy: { employee: { name: 'asc' } },
     });
 
-    const groups = new Map<string, { date: Date; employeeName: string; jamMulai: string | null; jamSelesai: string | null; pekerjaan: string | null }[]>();
+    const groups = new Map<string, { employeeName: string; jamMulai: string | null; jamSelesai: string | null; pekerjaan: string | null }[]>();
     for (const r of rows) {
       const key = r.picName!;
       if (!groups.has(key)) groups.set(key, []);
-      groups.get(key)!.push({ date: r.date, employeeName: r.employee.name, jamMulai: r.jamMulai, jamSelesai: r.jamSelesai, pekerjaan: r.pekerjaan });
+      groups.get(key)!.push({ employeeName: r.employee.name, jamMulai: r.jamMulai, jamSelesai: r.jamSelesai, pekerjaan: r.pekerjaan });
     }
 
     const data = Array.from(groups.entries())
       .map(([picName, entries]) => ({ picName, entries }))
       .sort((a, b) => a.picName.localeCompare(b.picName));
 
-    res.json({ data: { month, year, groups: data } });
+    res.json({ data: { date: dateStr, groups: data } });
   }),
 );
 
