@@ -83,8 +83,28 @@ model Client {
 
   workOrders   WorkOrder[]
   invoices     Invoice[]
+  contacts     ClientContact[]
 
   @@map("clients")
+}
+
+// Direktori kontak/PIC per klien -- referensi "siapa aja yang biasa
+// dihubungi" di perusahaan client (misal procurement, site engineer, dll).
+// TERPISAH dari WorkOrder.clientPicName yang diisi manual tiap WO (PIC
+// operasional bisa beda-beda per pekerjaan) -- ini cuma direktori/arsip
+// kontak, bukan nentuin siapa PIC WO tertentu.
+model ClientContact {
+  id        String   @id @default(uuid())
+  clientId  String
+  client    Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  name      String
+  position  String?
+  phone     String?
+  email     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("client_contacts")
 }
 
 enum WorkOrderType {

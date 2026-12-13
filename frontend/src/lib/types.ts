@@ -46,6 +46,15 @@ export interface ClientCompany {
   _count?: { workOrders: number; invoices: number };
 }
 
+export interface ClientContact {
+  id: string;
+  clientId: string;
+  name: string;
+  position?: string | null;
+  phone?: string | null;
+  email?: string | null;
+}
+
 export interface Employee {
   id: string;
   name: string;

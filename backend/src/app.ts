@@ -7,6 +7,7 @@ import { notFoundHandler, errorHandler } from './middleware/errorHandler';
 
 import authRoutes from './routes/auth.routes';
 import clientsRoutes from './routes/clients.routes';
+import clientContactsRoutes from './routes/clientContacts.routes';
 import workOrdersRoutes from './routes/workOrders.routes';
 import employeesRoutes from './routes/employees.routes';
 import inventoryRoutes from './routes/inventory.routes';
@@ -31,6 +32,7 @@ export function createApp() {
 
   app.use('/api/auth', authRoutes);
   app.use('/api/clients', clientsRoutes);
+  app.use('/api/client-contacts', clientContactsRoutes);
   app.use('/api/work-orders', workOrdersRoutes);
   app.use('/api/employees', employeesRoutes);
   app.use('/api/inventory', inventoryRoutes);

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Building2, ClipboardList, Receipt, Phone, Mail, Plus, Pencil, Trash2 } from 'lucide-react';
+import { Building2, ClipboardList, Receipt, Phone, Mail, Plus, Pencil, Trash2, Users } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { useCrud } from '@/hooks/useCrud';
 import { ApiClientError } from '@/lib/api';
@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { TextField, SelectField, TextareaField } from '@/components/ui/FormField';
+import { ClientContactsModal } from '@/components/klien/ClientContactsModal';
 
 type FormState = {
   name: string;
@@ -58,6 +59,7 @@ export default function KlienPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ClientCompany | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [contactsFor, setContactsFor] = useState<ClientCompany | null>(null);
 
   function openCreate() {
     setEditing(null);
@@ -159,24 +161,32 @@ export default function KlienPage() {
 
             {client.notes && <p className="mt-3 text-xs text-slate-400">{client.notes}</p>}
 
-            {canEdit && (
-              <div className="mt-4 flex justify-end gap-2 border-t border-slate-100 pt-3">
-                <button
-                  onClick={() => openEdit(client)}
-                  className="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-blue-600"
-                  title="Edit"
-                >
-                  <Pencil size={14} />
-                </button>
-                <button
-                  onClick={() => setDeleteTarget(client)}
-                  className="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-rose-600"
-                  title="Hapus"
-                >
-                  <Trash2 size={14} />
-                </button>
-              </div>
-            )}
+            <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
+              <button
+                onClick={() => setContactsFor(client)}
+                className="flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-blue-600"
+              >
+                <Users size={13} /> Kelola Kontak
+              </button>
+              {canEdit && (
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => openEdit(client)}
+                    className="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-blue-600"
+                    title="Edit"
+                  >
+                    <Pencil size={14} />
+                  </button>
+                  <button
+                    onClick={() => setDeleteTarget(client)}
+                    className="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-rose-600"
+                    title="Hapus"
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </div>
+              )}
+            </div>
           </Card>
         ))}
       </div>
@@ -225,6 +235,8 @@ export default function KlienPage() {
         onConfirm={handleDelete}
         onCancel={() => setDeleteTarget(null)}
       />
+
+      {contactsFor && <ClientContactsModal client={contactsFor} canEdit={canEdit} onClose={() => setContactsFor(null)} />}
     </div>
   );
 }
