@@ -21,10 +21,10 @@ function monthRange(month: number, year: number): { start: Date; end: Date } {
   return { start, end };
 }
 
-// Rate flat sejagad per jam kerja, placeholder sesuai arahan Ali ("200 ribu
-// dulu deh") -- belum per-posisi/per-karyawan, gampang diubah di satu titik
-// ini kalau nanti mau dibikin lebih canggih (per-role rate, dll).
-const RATE_PER_HOUR = 200000;
+// Rate flat sejagad per jam kerja, placeholder sesuai arahan Ali (asumsi gaji
+// harian Rp 200.000 dibagi ~8 jam kerja = Rp 25.000/jam) -- belum per-posisi/
+// per-karyawan, gampang diubah di satu titik ini kalau nanti mau lebih canggih.
+const RATE_PER_HOUR = 25000;
 
 function hoursBetween(jamMulai: string | null, jamSelesai: string | null): number {
   if (!jamMulai || !jamSelesai) return 0;

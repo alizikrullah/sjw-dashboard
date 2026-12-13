@@ -45,7 +45,7 @@ export function PayrollTable() {
     <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-xs text-slate-500">
-          Dihitung dari jam kerja absen harian x Rp {data ? (data.ratePerHour / 1000).toLocaleString('id-ID') : '200'} rb/jam (rate sementara, berlaku sama buat semua karyawan).
+          Dihitung dari jam kerja absen harian x Rp {data ? (data.ratePerHour / 1000).toLocaleString('id-ID') : '25'} rb/jam (rate sementara, berlaku sama buat semua karyawan).
         </p>
         <MonthSelector month={month} year={year} onChange={(m, y) => { setMonth(m); setYear(y); }} />
       </div>
