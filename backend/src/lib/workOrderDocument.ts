@@ -166,7 +166,7 @@ export async function buildWorkOrderDocx(wo: WorkOrderFull, approverName: string
                 children: [
                   signatureCell('Dibuat oleh,', sig.dibuat),
                   signatureCell('Disetujui oleh,', sig.disetujui),
-                  signatureCell('Diterima oleh (Client),', sig.diterima),
+                  signatureCell('Diterima oleh,', sig.diterima),
                 ],
               }),
             ],
@@ -257,7 +257,7 @@ export async function buildWorkOrderPdf(wo: WorkOrderFull, approverName: string 
     doc.fontSize(10);
     doc.text('Dibuat oleh,', 50, y, { width: colWidth, align: 'center' });
     doc.text('Disetujui oleh,', 50 + colWidth, y, { width: colWidth, align: 'center' });
-    doc.text('Diterima oleh (Client),', 50 + colWidth * 2, y, { width: colWidth, align: 'center' });
+    doc.text('Diterima oleh,', 50 + colWidth * 2, y, { width: colWidth, align: 'center' });
     const y2 = y + 55;
     doc.text(`( ${sig.dibuat ?? BLANK_SIGNATURE} )`, 50, y2, { width: colWidth, align: 'center' });
     doc.text(`( ${sig.disetujui ?? BLANK_SIGNATURE} )`, 50 + colWidth, y2, { width: colWidth, align: 'center' });
