@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { TextField, SelectField } from '@/components/ui/FormField';
-import { formatCurrency, formatDate } from '@/lib/format';
+import { formatCurrency, formatDate, todayLocal } from '@/lib/format';
 
 const STATUS_OPTIONS: InvoiceStatus[] = ['DRAFT', 'TERKIRIM', 'LUNAS', 'JATUH_TEMPO'];
 
@@ -29,7 +29,7 @@ const EMPTY_FORM: FormState = {
   number: '',
   clientId: '',
   workOrderId: '',
-  issueDate: new Date().toISOString().slice(0, 10),
+  issueDate: todayLocal(),
   dueDate: '',
   amount: '',
   status: 'DRAFT',

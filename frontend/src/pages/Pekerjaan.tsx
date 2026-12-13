@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { TextField, SelectField, TextareaField } from '@/components/ui/FormField';
-import { formatCurrency, formatDate } from '@/lib/format';
+import { formatCurrency, formatDate, todayLocal } from '@/lib/format';
 
 const STATUS_OPTIONS: WorkOrderStatus[] = ['BELUM_MULAI', 'BERJALAN', 'SELESAI', 'TERTUNDA'];
 const TYPE_OPTIONS: WorkOrderType[] = ['PROYEK', 'MAINTENANCE'];
@@ -56,7 +56,7 @@ const EMPTY_FORM: FormState = {
   location: 'WORKSHOP',
   siteDetail: '',
   description: '',
-  startDate: new Date().toISOString().slice(0, 10),
+  startDate: todayLocal(),
   targetDate: '',
   progressPct: 0,
   status: 'BELUM_MULAI',

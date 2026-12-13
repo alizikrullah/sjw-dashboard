@@ -2,18 +2,25 @@ import { useRef } from 'react';
 import { ChevronLeft, ChevronRight, Calendar } from 'lucide-react';
 
 function addDays(dateStr: string, delta: number): string {
-  const d = new Date(`${dateStr}T00:00:00`);
-  d.setDate(d.getDate() + delta);
-  return d.toISOString().slice(0, 10);
+  // Parse & manipulasi full UTC (bukan local time lalu di-extract via
+  // toISOString yang selalu UTC) -- campur local-parse + UTC-extract bikin
+  // hasilnya geser 1 hari diam-diam kalau timezone browser > UTC (misal WIB
+  // +7): "selanjutnya" jadi net 0 (keliatan ga ngefek), "sebelumnya" malah
+  // loncat 2 hari. Konsisten UTC dari awal sampe akhir biar ga ada konversi.
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const date = new Date(Date.UTC(y, m - 1, d));
+  date.setUTCDate(date.getUTCDate() + delta);
+  return date.toISOString().slice(0, 10);
 }
 
 export function DaySelector({ date, onChange }: { date: string; onChange: (date: string) => void }) {
   const inputRef = useRef<HTMLInputElement>(null);
-  const label = new Date(`${date}T00:00:00`).toLocaleDateString('id-ID', {
+  const label = new Date(`${date}T00:00:00Z`).toLocaleDateString('id-ID', {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
     year: 'numeric',
+    timeZone: 'UTC',
   });
 
   function openPicker() {

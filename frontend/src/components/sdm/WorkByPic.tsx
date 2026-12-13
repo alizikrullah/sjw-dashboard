@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { UserCircle2 } from 'lucide-react';
 import { api, ApiClientError } from '@/lib/api';
 import { Card, CardHeader } from '@/components/ui/Card';
+import { todayLocal } from '@/lib/format';
 import { DaySelector } from './DaySelector';
 
 interface PicEntry {
@@ -15,12 +16,8 @@ interface ByPicResponse {
   groups: { picName: string; entries: PicEntry[] }[];
 }
 
-function today(): string {
-  return new Date().toISOString().slice(0, 10);
-}
-
 export function WorkByPic() {
-  const [date, setDate] = useState(today());
+  const [date, setDate] = useState(todayLocal());
   const [data, setData] = useState<ByPicResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
