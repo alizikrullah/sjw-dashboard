@@ -29,6 +29,7 @@ type EditForm = {
   status: WorkOrderStatus;
   contractValue: string;
   picName: string;
+  clientPicName: string;
 };
 
 function toEditForm(wo: WorkOrder): EditForm {
@@ -46,6 +47,7 @@ function toEditForm(wo: WorkOrder): EditForm {
     status: wo.status,
     contractValue: wo.contractValue != null ? String(wo.contractValue) : '',
     picName: wo.picName ?? '',
+    clientPicName: wo.clientPicName ?? '',
   };
 }
 
@@ -124,6 +126,7 @@ export default function WorkOrderDetailPage() {
         targetDate: editForm.targetDate || null,
         contractValue: editForm.contractValue ? Number(editForm.contractValue) : null,
         picName: editForm.picName || null,
+        clientPicName: editForm.clientPicName || null,
         progressPct: Number(editForm.progressPct),
       };
       await api.patch(`/api/work-orders/${id}`, body);
@@ -309,7 +312,8 @@ export default function WorkOrderDetailPage() {
       <Card className="grid grid-cols-1 gap-x-6 gap-y-3 p-5 text-sm sm:grid-cols-2 lg:grid-cols-3">
         <InfoItem label="Tipe" value={wo.type === 'PROYEK' ? 'Proyek' : 'Kontrak Maintenance'} />
         <InfoItem label="Lokasi" value={(wo.location === 'WORKSHOP' ? 'Workshop' : 'On-Site') + (wo.siteDetail ? ` - ${wo.siteDetail}` : '')} />
-        <InfoItem label="PIC" value={wo.picName || '-'} />
+        <InfoItem label="PIC SJW (Internal)" value={wo.picName || '-'} />
+        <InfoItem label="PIC Client" value={wo.clientPicName || '-'} />
         <InfoItem label="Tanggal Mulai" value={formatDate(wo.startDate)} />
         <InfoItem label="Target Selesai" value={wo.targetDate ? formatDate(wo.targetDate) : '-'} />
         <InfoItem label="Nilai Kontrak" value={formatCurrency(wo.contractValue)} />
@@ -504,8 +508,9 @@ export default function WorkOrderDetailPage() {
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <TextField label="Nilai Kontrak (Rp)" type="number" value={editForm.contractValue} onChange={(e) => setEditForm({ ...editForm, contractValue: e.target.value })} />
-              <TextField label="PIC" value={editForm.picName} onChange={(e) => setEditForm({ ...editForm, picName: e.target.value })} />
+              <TextField label="PIC (Internal SJW)" value={editForm.picName} onChange={(e) => setEditForm({ ...editForm, picName: e.target.value })} />
             </div>
+            <TextField label="PIC Client" value={editForm.clientPicName} onChange={(e) => setEditForm({ ...editForm, clientPicName: e.target.value })} />
             <TextareaField label="Deskripsi" value={editForm.description} onChange={(e) => setEditForm({ ...editForm, description: e.target.value })} />
           </form>
         </Modal>

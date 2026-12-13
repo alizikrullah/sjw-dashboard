@@ -24,6 +24,7 @@ const workOrderSchema = z.object({
   status: z.enum(['BELUM_MULAI', 'BERJALAN', 'SELESAI', 'TERTUNDA']).optional(),
   contractValue: z.number().optional().nullable(),
   picName: z.string().optional().nullable(),
+  clientPicName: z.string().optional().nullable(),
 });
 
 // Status yang nandain pekerjaan beneran mulai dikerjain -> titik konsumsi stock part.

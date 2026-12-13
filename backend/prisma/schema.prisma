@@ -120,6 +120,7 @@ model WorkOrder {
   status         WorkOrderStatus @default(BELUM_MULAI)
   contractValue  Decimal?        @db.Decimal(14, 2)
   picName        String?
+  clientPicName  String?
 
   assignments    WorkOrderAssignment[]
   tasks          WorkOrderTask[]

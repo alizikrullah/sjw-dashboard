@@ -154,6 +154,7 @@ async function main() {
       status: 'BERJALAN',
       contractValue: 85000000,
       picName: 'Hendra Gunawan',
+      clientPicName: 'Dedi Kurniawan',
       createdById: ridwan.id,
     },
   });
@@ -172,6 +173,7 @@ async function main() {
       status: 'BERJALAN',
       contractValue: 25000000,
       picName: 'Joko Prasetyo',
+      clientPicName: 'Bambang Supriyadi',
       createdById: ridwan.id,
     },
   });
@@ -189,6 +191,7 @@ async function main() {
       status: 'SELESAI',
       contractValue: 45000000,
       picName: 'Budi Santoso',
+      clientPicName: 'Eko Haryanto',
       createdById: ridwan.id,
     },
   });
@@ -206,6 +209,7 @@ async function main() {
       status: 'BERJALAN',
       contractValue: 18000000,
       picName: 'Rudi Hartono',
+      clientPicName: 'Rahmat Hidayat',
       createdById: ridwan.id,
     },
   });
@@ -223,6 +227,7 @@ async function main() {
       status: 'TERTUNDA',
       contractValue: 32000000,
       picName: 'Agus Wijaya',
+      clientPicName: 'Siti Rahmawati',
       createdById: ridwan.id,
     },
   });
@@ -239,6 +244,7 @@ async function main() {
       status: 'BELUM_MULAI',
       contractValue: 12000000,
       picName: 'Joko Prasetyo',
+      clientPicName: 'Wahyu Saputra',
       createdById: ridwan.id,
     },
   });
