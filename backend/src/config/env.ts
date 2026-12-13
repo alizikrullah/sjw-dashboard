@@ -7,6 +7,8 @@ const envSchema = z.object({
   JWT_EXPIRES_IN: z.string().default('8h'),
   PORT: z.coerce.number().default(4000),
   CORS_ORIGIN: z.string().default('http://localhost:3000'),
+  DIRECTUS_URL: z.string().optional(),
+  DIRECTUS_TOKEN: z.string().optional(),
 });
 
 export const env = envSchema.parse(process.env);

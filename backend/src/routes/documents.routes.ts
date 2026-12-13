@@ -1,13 +1,20 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import multer from 'multer';
+import { Readable } from 'stream';
 import { prisma } from '../lib/prisma';
 import { asyncHandler } from '../lib/asyncHandler';
 import { requireAuth } from '../middleware/auth';
 import { requirePermission } from '../middleware/permission';
 import { ApiError } from '../middleware/errorHandler';
 import { computeDocumentStatus } from '../lib/documentStatus';
+import { uploadFileToDirectus, deleteFileFromDirectus, fetchFileFromDirectus } from '../lib/directus';
 
 const router = Router();
+
+// Memory storage -- file sertifikat kecil (PDF/gambar beberapa MB), ga perlu
+// nyentuh disk server sendiri sama sekali, langsung diteruskan ke Directus.
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
 // status SENGAJA ga ada di sini -- dihitung otomatis dari expiryDate (lihat
 // lib/documentStatus.ts), bukan field yang diisi manual. Dulu manual, rawan
@@ -54,6 +61,23 @@ router.get(
   }),
 );
 
+// Proxy baca file lewat backend sendiri -- Directus admin token ga pernah
+// nyampe browser, akses tetep digate requireAuth+requirePermission app ini.
+router.get(
+  '/:id/file',
+  requireAuth,
+  requirePermission('DOKUMEN', 'VIEW'),
+  asyncHandler(async (req, res) => {
+    const document = await prisma.companyDocument.findUnique({ where: { id: req.params.id } });
+    if (!document) throw new ApiError(404, 'Dokumen tidak ditemukan');
+    if (!document.directusFileId) throw new ApiError(404, 'Dokumen ini belum ada file yang diupload');
+    const { body, contentType, filename } = await fetchFileFromDirectus(document.directusFileId);
+    res.setHeader('Content-Type', contentType);
+    res.setHeader('Content-Disposition', `inline; filename="${filename}"`);
+    Readable.fromWeb(body as never).pipe(res);
+  }),
+);
+
 router.post(
   '/',
   requireAuth,
@@ -64,6 +88,29 @@ router.post(
       data: { ...body, status: computeDocumentStatus(body.expiryDate ?? null) },
     });
     res.status(201).json({ data: document });
+  }),
+);
+
+// Upload/ganti file dokumen yang udah ada. Kalau sebelumnya udah punya file,
+// yang lama dihapus dari Directus (ganti, bukan numpuk jadi sampah).
+router.post(
+  '/:id/upload',
+  requireAuth,
+  requirePermission('DOKUMEN', 'FULL'),
+  upload.single('file'),
+  asyncHandler(async (req, res) => {
+    if (!req.file) throw new ApiError(400, 'File tidak ditemukan di request');
+    const document = await prisma.companyDocument.findUnique({ where: { id: req.params.id } });
+    if (!document) throw new ApiError(404, 'Dokumen tidak ditemukan');
+
+    const fileId = await uploadFileToDirectus(req.file.buffer, req.file.originalname, req.file.mimetype);
+    if (document.directusFileId) await deleteFileFromDirectus(document.directusFileId);
+
+    const updated = await prisma.companyDocument.update({
+      where: { id: req.params.id },
+      data: { directusFileId: fileId },
+    });
+    res.json({ data: withComputedStatus(updated) });
   }),
 );
 
@@ -91,6 +138,8 @@ router.delete(
   requireAuth,
   requirePermission('DOKUMEN', 'FULL'),
   asyncHandler(async (req, res) => {
+    const document = await prisma.companyDocument.findUnique({ where: { id: req.params.id } });
+    if (document?.directusFileId) await deleteFileFromDirectus(document.directusFileId);
     await prisma.companyDocument.delete({ where: { id: req.params.id } });
     res.status(204).send();
   }),

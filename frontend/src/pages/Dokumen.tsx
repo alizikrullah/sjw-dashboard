@@ -1,5 +1,5 @@
-import { useMemo, useState, type FormEvent } from 'react';
-import { FileCheck2, Plus, Pencil, Trash2 } from 'lucide-react';
+import { useMemo, useRef, useState, type FormEvent, type ChangeEvent } from 'react';
+import { FileCheck2, Plus, Pencil, Trash2, Upload, Paperclip, ExternalLink } from 'lucide-react';
 import { ApiClientError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useCrud } from '@/hooks/useCrud';
@@ -52,10 +52,33 @@ function toForm(d: CompanyDocument): FormState {
   };
 }
 
+function fileViewUrl(documentId: string): string {
+  const apiUrl = import.meta.env.VITE_API_URL ?? 'http://localhost:4000';
+  return `${apiUrl}/api/documents/${documentId}/file`;
+}
+
+// Multipart upload butuh FormData + ga boleh set Content-Type manual (browser
+// yang nentuin boundary-nya sendiri) -- beda dari pola api.post() yang selalu
+// JSON, jadi dipisah fungsi sendiri.
+async function uploadDocumentFile(documentId: string, file: File): Promise<CompanyDocument> {
+  const token = window.localStorage.getItem('sjw_token');
+  const apiUrl = import.meta.env.VITE_API_URL ?? 'http://localhost:4000';
+  const form = new FormData();
+  form.append('file', file);
+  const res = await fetch(`${apiUrl}/api/documents/${documentId}/upload`, {
+    method: 'POST',
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    body: form,
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new ApiClientError(res.status, json?.error?.message ?? 'Upload gagal');
+  return json.data as CompanyDocument;
+}
+
 export default function DokumenPage() {
   const { can } = useAuth();
   const canEdit = can('DOKUMEN', 'FULL');
-  const { items: documents, loading, create, update, remove } = useCrud<CompanyDocument>('/api/documents');
+  const { items: documents, loading, create, update, remove, refresh } = useCrud<CompanyDocument>('/api/documents');
 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<CompanyDocument | null>(null);
@@ -64,6 +87,8 @@ export default function DokumenPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<CompanyDocument | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const grouped = useMemo(() => {
     const map = new Map<DocumentCategory, CompanyDocument[]>();
@@ -102,13 +127,39 @@ export default function DokumenPage() {
         fileUrl: form.fileUrl || null,
         notes: form.notes || null,
       };
-      if (editing) await update(editing.id, body);
-      else await create(body);
+      if (editing) {
+        const updated = await update(editing.id, body);
+        setEditing(updated);
+      } else {
+        const created = await create(body);
+        // Abis dibuat, pindah ke mode edit (bukan nutup form) -- biar
+        // langsung bisa upload file buat dokumen yang baru aja dibikin.
+        setEditing(created);
+        setFormError(null);
+        return;
+      }
       setFormOpen(false);
     } catch (err) {
       setFormError(err instanceof ApiClientError ? err.message : 'Gagal menyimpan dokumen');
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleFilePicked(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = ''; // biar bisa pilih file yg sama lagi kalau mau re-upload
+    if (!file || !editing) return;
+    setUploading(true);
+    setFormError(null);
+    try {
+      const updated = await uploadDocumentFile(editing.id, file);
+      setEditing(updated);
+      await refresh();
+    } catch (err) {
+      setFormError(err instanceof ApiClientError ? err.message : 'Gagal upload file');
+    } finally {
+      setUploading(false);
     }
   }
 
@@ -159,6 +210,16 @@ export default function DokumenPage() {
                   </p>
                 </div>
                 <div className="flex items-center gap-3">
+                  {doc.directusFileId && (
+                    <a href={fileViewUrl(doc.id)} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-xs text-blue-600 hover:underline" title="Lihat file">
+                      <Paperclip size={12} /> File
+                    </a>
+                  )}
+                  {!doc.directusFileId && doc.fileUrl && (
+                    <a href={doc.fileUrl} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-xs text-blue-600 hover:underline" title="Buka link">
+                      <ExternalLink size={12} /> Link
+                    </a>
+                  )}
                   <StatusBadge status={doc.status} />
                   {canEdit && (
                     <div className="flex gap-1">
@@ -185,7 +246,7 @@ export default function DokumenPage() {
         footer={
           <>
             <Button variant="ghost" onClick={() => setFormOpen(false)} disabled={saving}>
-              Batal
+              {editing ? 'Tutup' : 'Batal'}
             </Button>
             <Button onClick={handleSubmit} loading={saving}>
               Simpan
@@ -209,7 +270,34 @@ export default function DokumenPage() {
             <TextField label="Tanggal Expired" type="date" value={form.expiryDate} onChange={(e) => setForm({ ...form, expiryDate: e.target.value })} />
           </div>
           <p className="-mt-1 text-xs text-slate-400">Status (Valid / Perlu Perpanjangan / Expired) dihitung otomatis dari Tanggal Expired, ga perlu diisi manual.</p>
-          <TextField label="Link File (opsional)" value={form.fileUrl} onChange={(e) => setForm({ ...form, fileUrl: e.target.value })} />
+
+          <div className="rounded-lg border border-slate-200 p-3">
+            <p className="mb-2 text-xs font-medium text-slate-600">File Dokumen</p>
+            {editing ? (
+              <>
+                {editing.directusFileId ? (
+                  <div className="mb-2 flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-xs">
+                    <span className="flex items-center gap-1.5 text-slate-600">
+                      <Paperclip size={12} /> File udah keupload
+                    </span>
+                    <a href={fileViewUrl(editing.id)} target="_blank" rel="noreferrer" className="text-blue-600 hover:underline">
+                      Lihat
+                    </a>
+                  </div>
+                ) : (
+                  <p className="mb-2 text-xs text-slate-400">Belum ada file keupload.</p>
+                )}
+                <input ref={fileInputRef} type="file" accept=".pdf,.jpg,.jpeg,.png" className="hidden" onChange={handleFilePicked} />
+                <Button type="button" variant="ghost" onClick={() => fileInputRef.current?.click()} loading={uploading}>
+                  <Upload size={14} /> {editing.directusFileId ? 'Ganti File' : 'Upload File'}
+                </Button>
+              </>
+            ) : (
+              <p className="text-xs text-slate-400">Simpan dokumennya dulu, baru bisa upload file.</p>
+            )}
+          </div>
+
+          <TextField label="Atau Link File Eksternal (opsional)" placeholder="https://drive.google.com/..." value={form.fileUrl} onChange={(e) => setForm({ ...form, fileUrl: e.target.value })} />
           <TextareaField label="Catatan" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
         </form>
       </Modal>

@@ -328,18 +328,19 @@ enum DocumentStatus {
 }
 
 model CompanyDocument {
-  id         String           @id @default(uuid())
-  title      String
-  category   DocumentCategory
-  issuedBy   String?
-  issueDate  DateTime?
-  expiryDate DateTime?
-  status     DocumentStatus   @default(VALID)
-  fileUrl    String?
-  notes      String?
+  id             String           @id @default(uuid())
+  title          String
+  category       DocumentCategory
+  issuedBy       String?
+  issueDate      DateTime?
+  expiryDate     DateTime?
+  status         DocumentStatus   @default(VALID)
+  fileUrl        String?
+  directusFileId String?
+  notes          String?
 
-  createdAt  DateTime         @default(now())
-  updatedAt  DateTime         @updatedAt
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
 
   @@map("company_documents")
 }

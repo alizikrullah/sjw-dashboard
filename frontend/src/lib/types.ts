@@ -163,6 +163,7 @@ export interface CompanyDocument {
   expiryDate?: string | null;
   status: DocumentStatus;
   fileUrl?: string | null;
+  directusFileId?: string | null;
   notes?: string | null;
 }
 
