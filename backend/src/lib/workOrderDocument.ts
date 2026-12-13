@@ -32,6 +32,17 @@ function locationLabel(l: string): string {
   return l === 'WORKSHOP' ? 'Workshop' : 'On-Site';
 }
 
+const STATUS_LABEL: Record<string, string> = {
+  BELUM_MULAI: 'Belum Mulai',
+  BERJALAN: 'Berjalan',
+  SELESAI: 'Selesai',
+  TERTUNDA: 'Tertunda',
+};
+
+function statusLabel(s: string): string {
+  return STATUS_LABEL[s] ?? s;
+}
+
 function partName(p: WorkOrderFull['parts'][number]): string {
   return p.inventoryItem?.name ?? p.customName ?? '-';
 }
@@ -99,7 +110,7 @@ export async function buildWorkOrderDocx(wo: WorkOrderFull, approverName: string
               new TableRow({ children: [infoCell('Judul Pekerjaan', wo.title), infoCell('Client', wo.client.name)] }),
               new TableRow({ children: [infoCell('Tipe', typeLabel(wo.type)), infoCell('Lokasi', locationLabel(wo.location) + (wo.siteDetail ? ` - ${wo.siteDetail}` : ''))] }),
               new TableRow({ children: [infoCell('Tanggal Mulai', fmtDate(wo.startDate)), infoCell('Target Selesai', fmtDate(wo.targetDate))] }),
-              new TableRow({ children: [infoCell('PIC', wo.clientPicName ?? '-'), infoCell('Status', wo.status)] }),
+              new TableRow({ children: [infoCell('PIC', wo.clientPicName ?? '-'), infoCell('Status', statusLabel(wo.status))] }),
               new TableRow({ children: [infoCell('Diterbitkan', fmtDate(new Date())), infoCell('Dibuat oleh', sig.dibuat ?? '-')] }),
             ],
           }),
@@ -207,7 +218,7 @@ export async function buildWorkOrderPdf(wo: WorkOrderFull, approverName: string 
       ['Tanggal Mulai', fmtDate(wo.startDate)],
       ['Target Selesai', fmtDate(wo.targetDate)],
       ['PIC', wo.clientPicName ?? '-'],
-      ['Status', wo.status],
+      ['Status', statusLabel(wo.status)],
       ['Diterbitkan', fmtDate(new Date())],
       ['Dibuat oleh', sig.dibuat ?? '-'],
     ];
