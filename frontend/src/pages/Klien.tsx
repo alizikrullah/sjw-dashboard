@@ -166,7 +166,7 @@ export default function KlienPage() {
                 onClick={() => setContactsFor(client)}
                 className="flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-blue-600"
               >
-                <Users size={13} /> Kelola Kontak
+                <Users size={13} /> Kelola PIC
               </button>
               {canEdit && (
                 <div className="flex gap-2">

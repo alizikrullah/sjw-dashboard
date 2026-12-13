@@ -21,15 +21,18 @@ interface Props {
   onClose: () => void;
 }
 
-// Direktori kontak/PIC per klien -- referensi "siapa aja yang biasa
-// dihubungi", BUKAN pengganti input PIC Client manual di form Work Order
-// (itu tetep manual per WO karena PIC operasional bisa beda tiap pekerjaan).
+// Direktori PIC per klien -- referensi "siapa aja yang biasa dihubungi",
+// BUKAN pengganti input PIC Client manual di form Work Order (itu tetep
+// manual per WO karena PIC operasional bisa beda tiap pekerjaan). Nama
+// internal (ClientContact, tabel client_contacts) sengaja ga diikutin
+// ganti ke "Pic" -- itu cuma detail kode, ga kepake user, ganti nama tabel
+// butuh migration lagi buat manfaat yang nol secara fungsional.
 export function ClientContactsModal({ client, canEdit, onClose }: Props) {
   // basePath SENGAJA ga pake query string (?clientId=...) -- useCrud nempel
   // "/id" lurus ke basePath pas update/remove, kalau ada "?" di tengah bikin
   // URL kebentuk salah (/api/x?clientId=a/id, bukan /api/x/id?clientId=a).
-  // Makanya fetch semua kontak, filter per client di frontend aja -- jumlah
-  // kontak keseluruhan jauh dari banyak buat ini jadi masalah performa.
+  // Makanya fetch semua PIC, filter per client di frontend aja -- jumlah
+  // PIC keseluruhan jauh dari banyak buat ini jadi masalah performa.
   const { items: allContacts, loading, create, update, remove } = useCrud<ClientContact>('/api/client-contacts');
   const contacts = useMemo(() => allContacts.filter((c) => c.clientId === client.id), [allContacts, client.id]);
 
@@ -65,7 +68,7 @@ export function ClientContactsModal({ client, canEdit, onClose }: Props) {
       else await create({ ...body, clientId: client.id });
       setFormOpen(false);
     } catch (err) {
-      setFormError(err instanceof ApiClientError ? err.message : 'Gagal menyimpan kontak');
+      setFormError(err instanceof ApiClientError ? err.message : 'Gagal menyimpan PIC');
     } finally {
       setSaving(false);
     }
@@ -78,7 +81,7 @@ export function ClientContactsModal({ client, canEdit, onClose }: Props) {
       await remove(deleteTarget.id);
       setDeleteTarget(null);
     } catch (err) {
-      setFormError(err instanceof ApiClientError ? err.message : 'Gagal menghapus kontak');
+      setFormError(err instanceof ApiClientError ? err.message : 'Gagal menghapus PIC');
       setDeleteTarget(null);
     } finally {
       setDeleting(false);
@@ -90,7 +93,7 @@ export function ClientContactsModal({ client, canEdit, onClose }: Props) {
       <Modal
         open
         onClose={onClose}
-        title={`Kelola Kontak - ${client.name}`}
+        title={`Kelola PIC - ${client.name}`}
         subtitle="Direktori siapa aja yang biasa dihubungi di perusahaan ini"
         width="md"
         footer={
@@ -104,7 +107,7 @@ export function ClientContactsModal({ client, canEdit, onClose }: Props) {
 
           {canEdit && !formOpen && (
             <Button variant="ghost" onClick={openCreate}>
-              <Plus size={14} /> Tambah Kontak
+              <Plus size={14} /> Tambah PIC
             </Button>
           )}
 
@@ -128,7 +131,7 @@ export function ClientContactsModal({ client, canEdit, onClose }: Props) {
           )}
 
           {loading && <p className="text-xs text-slate-400">Memuat...</p>}
-          {!loading && contacts.length === 0 && !formOpen && <p className="text-xs text-slate-400">Belum ada kontak tersimpan.</p>}
+          {!loading && contacts.length === 0 && !formOpen && <p className="text-xs text-slate-400">Belum ada PIC tersimpan.</p>}
 
           <div className="divide-y divide-slate-100">
             {contacts.map((c) => (
@@ -160,8 +163,8 @@ export function ClientContactsModal({ client, canEdit, onClose }: Props) {
 
       <ConfirmDialog
         open={!!deleteTarget}
-        title="Hapus Kontak"
-        message={`Yakin hapus kontak "${deleteTarget?.name}"?`}
+        title="Hapus PIC"
+        message={`Yakin hapus PIC "${deleteTarget?.name}"?`}
         loading={deleting}
         onConfirm={handleDelete}
         onCancel={() => setDeleteTarget(null)}
