@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { TextField, SelectField, TextareaField } from '@/components/ui/FormField';
+import { ClientPicField } from '@/components/ui/ClientPicField';
 import { formatCurrency, formatDate } from '@/lib/format';
 
 const STATUS_OPTIONS: WorkOrderStatus[] = ['BELUM_MULAI', 'BERJALAN', 'PENAGIHAN', 'SELESAI', 'TERTUNDA'];
@@ -519,7 +520,7 @@ export default function WorkOrderDetailPage() {
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <TextField label="Nilai Kontrak (Rp)" type="number" value={editForm.contractValue} onChange={(e) => setEditForm({ ...editForm, contractValue: e.target.value })} />
-              <TextField label={clientPicLabel(editForm.type)} value={editForm.clientPicName} onChange={(e) => setEditForm({ ...editForm, clientPicName: e.target.value })} />
+              <ClientPicField label={clientPicLabel(editForm.type)} clientId={editForm.clientId} value={editForm.clientPicName} onChange={(v) => setEditForm({ ...editForm, clientPicName: v })} />
             </div>
             {editForm.type === 'PROYEK' && (
               <TextField label="PIC SJW" value={editForm.sjwPicName} onChange={(e) => setEditForm({ ...editForm, sjwPicName: e.target.value })} />

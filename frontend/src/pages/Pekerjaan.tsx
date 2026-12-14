@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { TextField, SelectField, TextareaField } from '@/components/ui/FormField';
+import { ClientPicField } from '@/components/ui/ClientPicField';
 import { formatCurrency, formatDate, todayLocal } from '@/lib/format';
 
 const STATUS_OPTIONS: WorkOrderStatus[] = ['BELUM_MULAI', 'BERJALAN', 'PENAGIHAN', 'SELESAI', 'TERTUNDA'];
@@ -354,7 +355,7 @@ export default function PekerjaanPage() {
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <TextField label="Nilai Kontrak (Rp)" type="number" value={form.contractValue} onChange={(e) => setForm({ ...form, contractValue: e.target.value })} />
-            <TextField label={clientPicLabel(form.type)} value={form.clientPicName} onChange={(e) => setForm({ ...form, clientPicName: e.target.value })} />
+            <ClientPicField label={clientPicLabel(form.type)} clientId={form.clientId} value={form.clientPicName} onChange={(v) => setForm({ ...form, clientPicName: v })} />
           </div>
           {form.type === 'PROYEK' && (
             <TextField label="PIC SJW" value={form.sjwPicName} onChange={(e) => setForm({ ...form, sjwPicName: e.target.value })} />
