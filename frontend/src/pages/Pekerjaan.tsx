@@ -89,6 +89,7 @@ export default function PekerjaanPage() {
 
   const [formOpen, setFormOpen] = useState(false);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
+  const [codeTouched, setCodeTouched] = useState(false);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<WorkOrder | null>(null);
@@ -118,8 +119,22 @@ export default function PekerjaanPage() {
 
   function openCreate() {
     setForm(EMPTY_FORM);
+    setCodeTouched(false);
     setFormError(null);
     setFormOpen(true);
+    fetchSuggestedCode(EMPTY_FORM.type);
+  }
+
+  // Auto-generate kode WO ngikutin kode terakhir per TIPE (Proyek beda
+  // counter sama Man Power) -- tetep bisa ditimpa manual, begitu user ngetik
+  // langsung di field Kode, auto-fill berhenti nimpa walau Tipe diganti lagi.
+  async function fetchSuggestedCode(type: WorkOrderType) {
+    try {
+      const res = await api.get<{ code: string }>(`/api/work-orders/next-code?type=${type}`);
+      setForm((f) => ({ ...f, code: res.code }));
+    } catch {
+      // gagal fetch -> biarin field kosong, user isi manual aja
+    }
   }
 
   async function handleSubmit(e: FormEvent) {
@@ -319,7 +334,15 @@ export default function PekerjaanPage() {
         <form onSubmit={handleSubmit} className="space-y-3">
           {formError && <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-600">{formError}</p>}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <TextField label="Kode Work Order" required value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} />
+            <div>
+              <TextField
+                label="Kode Work Order"
+                required
+                value={form.code}
+                onChange={(e) => { setCodeTouched(true); setForm({ ...form, code: e.target.value }); }}
+              />
+              <p className="mt-1 text-xs text-slate-400">Auto-generate ngikutin tipe, bisa diubah manual.</p>
+            </div>
             <SelectField label="Client" required value={form.clientId} onChange={(e) => setForm({ ...form, clientId: e.target.value })}>
               <option value="">Pilih client...</option>
               {clients.map((c) => (
@@ -331,7 +354,15 @@ export default function PekerjaanPage() {
           </div>
           <TextField label="Judul Pekerjaan" required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <SelectField label="Tipe" value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value as WorkOrderType })}>
+            <SelectField
+              label="Tipe"
+              value={form.type}
+              onChange={(e) => {
+                const newType = e.target.value as WorkOrderType;
+                setForm({ ...form, type: newType });
+                if (!codeTouched) fetchSuggestedCode(newType);
+              }}
+            >
               <option value="PROYEK">Proyek</option>
               <option value="MAINTENANCE">Man Power</option>
             </SelectField>

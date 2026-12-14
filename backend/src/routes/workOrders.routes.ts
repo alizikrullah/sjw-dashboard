@@ -49,6 +49,38 @@ async function generateNextInvoiceNumber(tx: Parameters<Parameters<typeof prisma
   return `${prefix}${String(maxSeq + 1).padStart(3, '0')}`;
 }
 
+// Kode WO auto-generate, DIBEDAIN per tipe: Proyek "WO-PRJ-{tahun}-{urut}",
+// Man Power "WO-MP-{tahun}-{urut}" -- counter independen per tipe per tahun,
+// pola samain kayak generateNextInvoiceNumber di atas.
+function workOrderCodePrefix(type: string): string {
+  return type === 'MAINTENANCE' ? 'MP' : 'PRJ';
+}
+
+async function generateNextWorkOrderCode(type: string, year: number): Promise<string> {
+  const prefix = `WO-${workOrderCodePrefix(type)}-${year}-`;
+  const existing = await prisma.workOrder.findMany({
+    where: { code: { startsWith: prefix } },
+    select: { code: true },
+  });
+  let maxSeq = 0;
+  for (const wo of existing) {
+    const suffix = wo.code.slice(prefix.length);
+    if (/^\d+$/.test(suffix)) maxSeq = Math.max(maxSeq, Number(suffix));
+  }
+  return `${prefix}${String(maxSeq + 1).padStart(3, '0')}`;
+}
+
+router.get(
+  '/next-code',
+  requireAuth,
+  requirePermission('PEKERJAAN', 'VIEW'),
+  asyncHandler(async (req, res) => {
+    const type = req.query.type === 'MAINTENANCE' ? 'MAINTENANCE' : 'PROYEK';
+    const code = await generateNextWorkOrderCode(type, new Date().getFullYear());
+    res.json({ data: { code } });
+  }),
+);
+
 router.get(
   '/',
   requireAuth,
