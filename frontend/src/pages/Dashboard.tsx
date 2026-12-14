@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import clsx from 'clsx';
-import { ArrowUpRight, ArrowDownRight } from 'lucide-react';
+import { ArrowUpRight, ArrowDownRight, ClipboardList, Wallet, Receipt, Users } from 'lucide-react';
 import {
   ResponsiveContainer,
   AreaChart,
@@ -41,7 +41,7 @@ const STATUS_LABEL: Record<string, string> = {
 
 const TYPE_COLOR: Record<string, string> = {
   PROYEK: '#2563eb',
-  MAINTENANCE: '#64748b',
+  MAINTENANCE: '#0d9488',
 };
 
 const TYPE_LABEL: Record<string, string> = {
@@ -113,18 +113,19 @@ export default function DashboardPage() {
       {/* Strip metrik -- cuma nampilin chip buat modul yang role ini bisa akses */}
       <Card>
         <StatChipRow>
-          {seePekerjaan && <StatChip label="Pekerjaan Aktif" value={String(summary.activeWorkOrders ?? 0)} />}
+          {seePekerjaan && <StatChip label="Pekerjaan Aktif" value={String(summary.activeWorkOrders ?? 0)} icon={ClipboardList} />}
           {seeKeuangan && (
-            <StatChip label="Nilai Kontrak Berjalan" value={formatCurrency(summary.activeContractValue ?? 0)} />
+            <StatChip label="Nilai Kontrak Berjalan" value={formatCurrency(summary.activeContractValue ?? 0)} icon={Wallet} />
           )}
           {seeKeuangan && (
             <StatChip
               label="Invoice Outstanding"
               value={formatCurrency(summary.outstandingInvoiceTotal ?? 0)}
               tone={(summary.outstandingInvoiceTotal ?? 0) > 0 ? 'warning' : 'default'}
+              icon={Receipt}
             />
           )}
-          {seeSdm && <StatChip label="Tenaga Kerja Aktif" value={String(summary.activeEmployees ?? 0)} />}
+          {seeSdm && <StatChip label="Tenaga Kerja Aktif" value={String(summary.activeEmployees ?? 0)} icon={Users} />}
         </StatChipRow>
       </Card>
 
@@ -186,7 +187,7 @@ export default function DashboardPage() {
 
           {seeDokumen && (
             <Card className={seeKeuangan ? 'flex flex-col items-center justify-center py-8' : 'lg:col-span-3 flex flex-col items-center justify-center py-8'}>
-              <RadialGauge value={summary.documentComplianceScore ?? 0} label="Skor Kepatuhan Dokumen" color="#2563eb" />
+              <RadialGauge value={summary.documentComplianceScore ?? 0} label="Skor Kepatuhan Dokumen" />
               <p className="mt-5 max-w-[14rem] text-center text-xs text-slate-500">
                 % sertifikasi &amp; dokumen (ISO, SBU) berstatus valid dari total yang terdaftar
               </p>

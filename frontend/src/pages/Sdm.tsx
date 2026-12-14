@@ -211,7 +211,7 @@ export default function SdmPage() {
           </div>
         </Card>
         <Card className="flex flex-col items-center justify-center py-6">
-          <RadialGauge value={k3Score} label="Kepatuhan Sertifikasi K3" color="#059669" size={128} />
+          <RadialGauge value={k3Score} label="Kepatuhan Sertifikasi K3" colors={['#059669', '#0d9488', '#2563eb']} size={128} />
           <p className="mt-4 max-w-[13rem] text-center text-xs text-slate-500">
             % tenaga kerja bersertifikat K3 dari total yang terdaftar
           </p>

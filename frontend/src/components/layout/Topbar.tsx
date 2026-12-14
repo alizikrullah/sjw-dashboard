@@ -1,6 +1,7 @@
 import { useLocation } from 'react-router-dom';
 import { LogOut, Menu } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
+import { Avatar } from '@/components/ui/Avatar';
 
 const TITLES: Record<string, string> = {
   '/pekerjaan': 'Work Order',
@@ -38,7 +39,8 @@ export function Topbar({ onOpenMobileMenu }: { onOpenMobileMenu: () => void }) {
 
 function UserMenu({ name, roleLabel, onLogout }: { name?: string; roleLabel?: string; onLogout: () => void }) {
   return (
-    <div className="flex items-center gap-2 sm:gap-4">
+    <div className="flex items-center gap-2 sm:gap-3">
+      <Avatar name={name} />
       <div className="hidden text-right sm:block">
         <p className="text-sm font-medium text-slate-900">{name ?? '-'}</p>
         <p className="text-xs text-slate-500">{roleLabel ?? ''}</p>
