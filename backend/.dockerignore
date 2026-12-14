@@ -1,0 +1,28 @@
+# Berkas yang TIDAK boleh ikut masuk image.
+#
+# `COPY . .` menyalin dari filesystem, bukan dari git, jadi .gitignore sama
+# sekali tidak berlaku di sini. Tanpa daftar ini, .env berisi DATABASE_URL
+# dan JWT_SECRET ikut terpanggang ke dalam image dan terbawa ke mana pun
+# image itu didorong.
+
+.env
+.env.*
+!.env.example
+
+# Dipasang ulang di dalam container lewat npm ci. Menyalinnya dari luar
+# justru berbahaya: binary native per platform bisa beda arsitektur.
+node_modules
+
+# Hasil build lama dari mesin lokal. Dibuat ulang oleh `npm run build`.
+dist
+
+.git
+.gitignore
+.vscode
+.idea
+
+npm-debug.log*
+*.log
+
+Dockerfile
+.dockerignore
