@@ -10,8 +10,8 @@ import {
   Building2,
   Factory,
   Settings,
-  ChevronsLeft,
-  ChevronsRight,
+  PanelLeftClose,
+  PanelLeftOpen,
   X,
   CalendarCheck,
 } from 'lucide-react';
@@ -133,7 +133,7 @@ export function Sidebar({ collapsed, onToggleCollapsed, mobileOpen, onCloseMobil
               collapsed && 'justify-center px-0',
             )}
           >
-            {collapsed ? <ChevronsRight size={16} /> : <ChevronsLeft size={16} />}
+            {collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
             {!collapsed && <span>Perkecil sidebar</span>}
           </button>
         </div>
