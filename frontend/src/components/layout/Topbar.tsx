@@ -1,7 +1,9 @@
+import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { LogOut, Menu } from 'lucide-react';
+import { LogOut, Menu, ChevronDown } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { Avatar } from '@/components/ui/Avatar';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 
 const TITLES: Record<string, string> = {
   '/pekerjaan': 'Work Order',
@@ -37,22 +39,62 @@ export function Topbar({ onOpenMobileMenu }: { onOpenMobileMenu: () => void }) {
   );
 }
 
+// Avatar + nama + role dibungkus JADI SATU trigger dropdown (dulu avatar,
+// teks, dan tombol Keluar berdiri sendiri-sendiri -- keliatan berantakan,
+// icon vs tulisan ga jelas yang mana). Keluar disembunyiin di dalam dropdown
+// + wajib konfirmasi dulu, ga langsung logout begitu diklik kayak sebelumnya.
 function UserMenu({ name, roleLabel, onLogout }: { name?: string; roleLabel?: string; onLogout: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    function handleClickOutside(e: MouseEvent) {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setOpen(false);
+    }
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [open]);
+
   return (
-    <div className="flex items-center gap-2 sm:gap-3">
-      <Avatar name={name} />
-      <div className="hidden text-right sm:block">
-        <p className="text-sm font-medium text-slate-900">{name ?? '-'}</p>
-        <p className="text-xs text-slate-500">{roleLabel ?? ''}</p>
-      </div>
+    <div className="relative" ref={menuRef}>
       <button
-        onClick={onLogout}
-        aria-label="Keluar"
-        className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 sm:px-3"
+        onClick={() => setOpen((v) => !v)}
+        className="flex items-center gap-2 rounded-lg px-1.5 py-1 hover:bg-slate-50 sm:gap-2.5 sm:pr-2.5"
       >
-        <LogOut size={14} />
-        <span className="hidden sm:inline">Keluar</span>
+        <Avatar name={name} />
+        <div className="hidden text-left sm:block">
+          <p className="text-sm font-medium text-slate-900">{name ?? '-'}</p>
+          <p className="text-xs text-slate-500">{roleLabel ?? ''}</p>
+        </div>
+        <ChevronDown size={16} className={`hidden shrink-0 text-slate-400 transition-transform sm:block ${open ? 'rotate-180' : ''}`} />
       </button>
+
+      {open && (
+        <div className="absolute right-0 top-full z-20 mt-2 w-48 rounded-xl border border-slate-200 bg-white py-1.5 shadow-lg shadow-slate-200/60">
+          <div className="border-b border-slate-100 px-3.5 py-2.5 sm:hidden">
+            <p className="truncate text-sm font-medium text-slate-900">{name ?? '-'}</p>
+            <p className="truncate text-xs text-slate-500">{roleLabel ?? ''}</p>
+          </div>
+          <button
+            onClick={() => { setOpen(false); setConfirmOpen(true); }}
+            className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-sm font-medium text-rose-600 hover:bg-rose-50"
+          >
+            <LogOut size={15} /> Keluar
+          </button>
+        </div>
+      )}
+
+      <ConfirmDialog
+        open={confirmOpen}
+        title="Keluar dari akun"
+        message="Yakin mau keluar? Sesi lo bakal diakhiri dan harus login lagi buat lanjut."
+        confirmLabel="Keluar"
+        danger
+        onConfirm={onLogout}
+        onCancel={() => setConfirmOpen(false)}
+      />
     </div>
   );
 }
